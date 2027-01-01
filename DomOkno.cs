@@ -45,6 +45,9 @@ namespace Domceky
         Akcia akcia; Point start; Rectangle startMiesto;
         readonly HashSet<string> vybrane = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         RectangleF ramik;
+        Dictionary<string, Point> bunky = new Dictionary<string, Point>();
+        static DomOkno zdroj; static string uchopena; // co sa prave taha a odkial
+        Point ciel2 = new Point(-1, -1);
         int hover = -1, scroll; bool nadDomom, ciel;
 
         public DomOkno(Aplikacia app, Dom dom) : base(0)
@@ -105,11 +108,17 @@ namespace Domceky
         float Bunka { get { return 92 * s; } }
         RectangleF Obsah { get { return Tvary.Obsah(Dom.Tvar, miesto.Size, s); } }
         int Stlpce { get { return Math.Max(1, (int)(Obsah.Width / Bunka)); } }
-        int MaxScroll { get { return Math.Max(0, (int)Math.Ceiling((polozky.Length + Stlpce - 1) / Stlpce * Bunka - Obsah.Height)); } }
+        int MaxScroll { get { return Math.Max(0, (int)Math.Ceiling((bunky.Count == 0 ? 0 : bunky.Values.Max(b => b.Y) + 1) * Bunka - Obsah.Height)); } }
         RectangleF Miesto(int i)
         {
             RectangleF o = Obsah; float sirka = o.Width / Stlpce;
-            return new RectangleF(o.X + i % Stlpce * sirka, o.Y + i / Stlpce * Bunka - scroll, sirka, Bunka);
+            Point b = bunky[Path.GetFileName(polozky[i])];
+            return new RectangleF(o.X + b.X * sirka, o.Y + b.Y * Bunka - scroll, sirka, Bunka);
+        }
+        Point PolickoNa(Point p)
+        {
+            RectangleF o = Obsah;
+            return new Point(Math.Max(0, Math.Min(Stlpce - 1, (int)((p.X - o.X) / (o.Width / Stlpce)))), Math.Max(0, (int)((p.Y - o.Y + scroll) / Bunka)));
         }
         int PolozkaNa(Point p)
         {
@@ -122,6 +131,7 @@ namespace Domceky
         public void Prekresli()
         {
             if (IsDisposed) return;
+            bunky = Rozlozenie.Vypocitaj(polozky.Select(Path.GetFileName), Dom.Policka, Stlpce);
             scroll = Math.Max(0, Math.Min(scroll, MaxScroll));
             Obraz(miesto, Kresli);
         }
@@ -135,6 +145,12 @@ namespace Domceky
             {
                 GraphicsState st = g.Save(); g.SetClip(o);
                 if (polozky.Length == 0) { sf.LineAlignment = StringAlignment.Center; Tvary.Text(g, "Pretiahni sem priečinky", f, sf, o, text, s, obrys); sf.LineAlignment = StringAlignment.Near; }
+                if (ciel && ciel2.X >= 0)
+                {
+                    float sirka = o.Width / Stlpce; var cr = new RectangleF(o.X + ciel2.X * sirka, o.Y + ciel2.Y * Bunka - scroll, sirka, Bunka);
+                    using (var cp = new Pen(Farby.Mix(Dom.Farba, Color.Black, .25f), 2 * s) { DashStyle = DashStyle.Dash })
+                    using (GraphicsPath p = Tvary.Zaoblene(RectangleF.Inflate(cr, -3 * s, -2 * s), 6 * s)) g.DrawPath(cp, p);
+                }
                 for (int i = 0; i < polozky.Length; i++)
                 {
                     RectangleF r = Miesto(i);
@@ -174,7 +190,7 @@ namespace Domceky
             if (e.Button != MouseButtons.Left) return;
             hover = PolozkaNa(e.Location);
             akcia = hover >= 0 ? Akcia.Polozka : NaUchytke(e.Location) ? Akcia.Velkost : e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Akcia.Posun : Akcia.Vyber;
-            bool ctrl = (ModifierKeys & Keys.Control) != 0;
+            bool ctrl = Native.Ctrl;
             if (akcia == Akcia.Vyber) { if (!ctrl) vybrane.Clear(); ramik = RectangleF.Empty; }
             if (akcia == Akcia.Polozka)
             {
@@ -193,14 +209,14 @@ namespace Domceky
             if (akcia == Akcia.Vyber)
             {
                 Point z = new Point(start.X - miesto.X, start.Y - miesto.Y); ramik = Kreslenie.Obdlznik(z, e.Location);
-                if ((ModifierKeys & Keys.Control) == 0) vybrane.Clear();
+                if (!Native.Ctrl) vybrane.Clear();
                 for (int i = 0; i < polozky.Length; i++) if (ramik.IntersectsWith(RectangleF.Inflate(Miesto(i), -14 * s, -6 * s))) vybrane.Add(polozky[i]);
                 Prekresli(); return;
             }
             if (akcia == Akcia.Polozka)
             {
                 if (Math.Abs(dx) < SystemInformation.DragSize.Width && Math.Abs(dy) < SystemInformation.DragSize.Height || hover < 0) return;
-                akcia = Akcia.Nic; VytiahniVon(vybrane.ToArray()); return;
+                akcia = Akcia.Nic; uchopena = Path.GetFileName(polozky[hover]); VytiahniVon(vybrane.ToArray()); return;
             }
             int h = PolozkaNa(e.Location);
             Cursor = h < 0 && NaUchytke(e.Location) ? Cursors.SizeNWSE : h < 0 && e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Cursors.SizeAll : Cursors.Default;
@@ -214,13 +230,14 @@ namespace Domceky
             var list = new StringCollection(); list.AddRange(paths);
             var data = new DataObject(); data.SetFileDropList(list);
             data.SetData("Preferred DropEffect", new MemoryStream(new byte[] { 2, 0, 0, 0 }));
-            DoDragDrop(data, DragDropEffects.Move);
+            zdroj = this;
+            try { DoDragDrop(data, DragDropEffects.Move | DragDropEffects.Copy); } finally { zdroj = null; }
             Oneskorene(); app.SkontrolujPlochu();
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            bool zmena = akcia == Akcia.Posun || akcia == Akcia.Velkost, ramikoval = akcia == Akcia.Vyber, klik = akcia == Akcia.Polozka && hover >= 0 && (ModifierKeys & Keys.Control) == 0;
+            bool zmena = akcia == Akcia.Posun || akcia == Akcia.Velkost, ramikoval = akcia == Akcia.Vyber, klik = akcia == Akcia.Polozka && hover >= 0 && !Native.Ctrl;
             akcia = Akcia.Nic;
             if (klik) { string p = polozky[hover]; vybrane.Clear(); vybrane.Add(p); }
             if (ramikoval || klik) Prekresli();
@@ -259,12 +276,16 @@ namespace Domceky
                     }
                     m.Items.Add(oznac);
                 }
+                if (v.Length == 1) m.Items.Add("Premenovať…", null, delegate { Premenuj(p); });
                 if (v.Length == 1) m.Items.Add("Ukázať v Prieskumníkovi", null, delegate { Process.Start("explorer.exe", "/select,\"" + p + "\""); });
                 m.Items.Add(v.Length == 1 ? "Vrátiť tam, kde bol" : "Vrátiť označené (" + v.Length + ") tam, kde boli", null, delegate { foreach (string q in v) { string n = Path.GetFileName(q); app.Skus(delegate { Store.Vrat(Dom, n); }); } Nacitaj(); });
+                m.Items.Add(new ToolStripSeparator());
+                m.Items.Add(v.Length == 1 ? "Odstrániť do Koša" : "Odstrániť označené (" + v.Length + ") do Koša", null, delegate { app.Skus(delegate { Store.DoKosa(v); }); Nacitaj(); });
             }
             else
             {
                 m.Items.Add("Upraviť názov, farbu a tvar…", null, delegate { app.Uprav(this); });
+                if (Dom.Policka.Count > 0) m.Items.Add("Zoradiť podľa názvu", null, delegate { Dom.Policka.Clear(); Store.Save(); Prekresli(); });
                 m.Items.Add(app.PonukaPriehladnosti());
                 m.Items.Add("Otvoriť v Prieskumníkovi", null, delegate { Otvor(Dom.Cesta); });
                 m.Items.Add(new ToolStripSeparator());
@@ -277,14 +298,56 @@ namespace Domceky
 
         // ---- vkladanie ----
         protected override void OnDragEnter(DragEventArgs e) { OnDragOver(e); if (e.Effect != DragDropEffects.None) { ciel = true; Prekresli(); } }
-        protected override void OnDragOver(DragEventArgs e) { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffect & DragDropEffects.Move) != 0 ? DragDropEffects.Move : DragDropEffects.None; }
-        protected override void OnDragLeave(EventArgs e) { ciel = false; Prekresli(); }
+        protected override void OnDragOver(DragEventArgs e)
+        {
+            Povol(e); if (e.Effect == DragDropEffects.None) return;
+            Point p = new Point(e.X - miesto.X, e.Y - miesto.Y); RectangleF o = Obsah; int stary = scroll;
+            if (p.Y > o.Bottom - 14 * s) scroll += (int)(5 * s); else if (p.Y < o.Y + 10 * s) scroll -= (int)(5 * s);
+            scroll = Math.Max(0, Math.Min(scroll, MaxScroll));
+            Point b = PolickoNa(p); if (b != ciel2 || scroll != stary) { ciel2 = b; Prekresli(); }
+        }
+        static void Povol(DragEventArgs e) { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffect & DragDropEffects.Move) != 0 ? DragDropEffects.Move : DragDropEffects.None; }
+        protected override void OnDragLeave(EventArgs e) { ciel = false; ciel2 = new Point(-1, -1); Prekresli(); }
         protected override void OnDragDrop(DragEventArgs e)
         {
             var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
             e.Effect = DragDropEffects.None; // presun robime sami; zdroj uz nesmie nic mazat
-            ciel = false; Prekresli();
-            if (paths != null) BeginInvoke((Action)delegate { app.Vloz(this, paths); });
+            Point kam = PolickoNa(new Point(e.X - miesto.X, e.Y - miesto.Y)); ciel = false; ciel2 = new Point(-1, -1);
+            if (zdroj == this) { Usporiadaj(vybrane.Select(Path.GetFileName).ToArray(), uchopena, kam); return; }
+            Prekresli();
+            if (paths != null) BeginInvoke((Action)delegate { Prijmi(paths, kam); });
+        }
+
+        void Usporiadaj(string[] mena, string drzana, Point kam)
+        {
+            mena = mena.Where(bunky.ContainsKey).ToArray();
+            if (mena.Length > 0 && bunky.ContainsKey(drzana)) { Dom.Policka = Rozlozenie.Presun(bunky, mena, drzana, kam, Stlpce); Store.Save(); }
+            Prekresli();
+        }
+
+        /// <summary>Veci zvonka pristanu tam, kde ich clovek pustil; co uz v domceku je, sa nepohne.</summary>
+        void Prijmi(string[] paths, Point kam)
+        {
+            var pred = new Dictionary<string, Point>(bunky, StringComparer.OrdinalIgnoreCase);
+            app.Vloz(this, paths);
+            string[] nove = polozky.Select(Path.GetFileName).Where(n => !pred.ContainsKey(n)).ToArray();
+            if (nove.Length == 0) return;
+            var plne = new HashSet<Point>(pred.Values);
+            foreach (string n in nove) { Point p = Rozlozenie.Volne(plne, kam, Stlpce); plne.Add(p); pred[n] = p; }
+            Dom.Policka = pred; Store.Save(); Prekresli();
+        }
+
+        void Premenuj(string path)
+        {
+            string n = Path.GetFileName(path), ext = Path.GetExtension(n); bool dir = Directory.Exists(path);
+            bool skryta = !dir && (ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) || ext.Equals(".url", StringComparison.OrdinalIgnoreCase));
+            string zobraz = skryta ? Path.GetFileNameWithoutExtension(n) : n;
+            using (var f = new NoveMeno(zobraz, dir || skryta ? zobraz.Length : Path.GetFileNameWithoutExtension(n).Length, s))
+            {
+                f.Location = PanelDomceka.Vedla(new Rectangle(Cursor.Position, new Size(1, 1)), f.Size);
+                if (f.ShowDialog() == DialogResult.OK) app.Skus(delegate { Store.Premenuj(Dom, n, skryta ? f.Meno + ext : f.Meno); });
+            }
+            Nacitaj();
         }
 
         protected override void WndProc(ref Message m)

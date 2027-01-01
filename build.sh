@@ -5,4 +5,4 @@
 L="-nostdlib -noconfig -r:$REF/mscorlib.dll,$REF/System.dll,$REF/System.Core.dll,$REF/System.Windows.Forms.dll,$REF/System.Drawing.dll,$REF/System.Xml.dll,$REF/Accessibility.dll"
 mkdir -p out
 mcs -langversion:5 $L -target:winexe -platform:anycpu -win32icon:domceky.ico -out:out/Domceky.exe *.cs &&
-mcs -langversion:5 $L -out:out/Testy.exe test/Testy.cs Native.cs Store.cs Farbenie.cs DomOkno.cs Kreslenie.cs
+mcs -langversion:5 $L -out:out/Testy.exe test/Testy.cs Native.cs Store.cs Farbenie.cs DomOkno.cs Kreslenie.cs Rozlozenie.cs NoveMeno.cs Panel.cs

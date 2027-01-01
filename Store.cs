@@ -15,6 +15,8 @@ namespace Domceky
         public Rectangle Miesto;
         /// <summary>Nazov polozky -> odkial prisla, aby sa dala vratit.</summary>
         public Dictionary<string, string> Povod = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Policko polozky v mriezke; prazdne znamena zoradenie podla mena.</summary>
+        public Dictionary<string, Point> Policka = new Dictionary<string, Point>(StringComparer.OrdinalIgnoreCase);
         public string Cesta { get { return Path.Combine(Store.Root, Priecinok); } }
     }
 
@@ -60,6 +62,7 @@ namespace Domceky
                     d.Miesto = new Rectangle(r[0], r[1], r[2], r[3]);
                     if (d.Priecinok != CleanName(d.Priecinok)) throw new InvalidDataException("priecinok");
                     foreach (XmlElement p in e.SelectNodes("polozka")) d.Povod[p.GetAttribute("nazov")] = p.GetAttribute("povod");
+                    foreach (XmlElement p in e.SelectNodes("policko")) d.Policka[p.GetAttribute("nazov")] = new Point(int.Parse(p.GetAttribute("x"), CultureInfo.InvariantCulture), int.Parse(p.GetAttribute("y"), CultureInfo.InvariantCulture));
                     list.Add(d);
                 }
                 KreslitNaPloche = x.DocumentElement.GetAttribute("kreslit") != "0";
@@ -79,6 +82,7 @@ namespace Domceky
                 e.SetAttribute("nazov", d.Nazov); e.SetAttribute("priecinok", d.Priecinok); e.SetAttribute("tvar", d.Tvar); e.SetAttribute("farba", Hex(d.Farba));
                 e.SetAttribute("miesto", string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3}", d.Miesto.X, d.Miesto.Y, d.Miesto.Width, d.Miesto.Height));
                 foreach (var p in d.Povod) { XmlElement q = x.CreateElement("polozka"); q.SetAttribute("nazov", p.Key); q.SetAttribute("povod", p.Value); e.AppendChild(q); }
+                foreach (var p in d.Policka) { XmlElement q = x.CreateElement("policko"); q.SetAttribute("nazov", p.Key); q.SetAttribute("x", p.Value.X.ToString(CultureInfo.InvariantCulture)); q.SetAttribute("y", p.Value.Y.ToString(CultureInfo.InvariantCulture)); e.AppendChild(q); }
             }
             string tmp = Xml + ".tmp"; x.Save(tmp);
             if (File.Exists(Xml)) File.Replace(tmp, Xml, Xml + ".zaloha"); else File.Move(tmp, Xml);
@@ -154,7 +158,7 @@ namespace Domceky
             if (from != null && !from.Povod.TryGetValue(name, out origin)) origin = Path.Combine(Desktop, name);
             string to = Free(d.Cesta, name);
             Move(path, to);
-            if (from != null) from.Povod.Remove(name);
+            if (from != null) { from.Povod.Remove(name); from.Policka.Remove(name); }
             d.Povod[Path.GetFileName(to)] = origin;
             Save();
             if (Directory.Exists(to)) Farbenie.Zafarbi(to, d.Farba);
@@ -166,8 +170,34 @@ namespace Domceky
             if (!d.Povod.TryGetValue(name, out origin) || !Directory.Exists(Path.GetDirectoryName(origin))) origin = Path.Combine(Desktop, name);
             string to = Free(Path.GetDirectoryName(origin), Path.GetFileName(origin));
             Move(from, to);
-            d.Povod.Remove(name); Save();
+            d.Povod.Remove(name); d.Policka.Remove(name); Save();
             if (Directory.Exists(to)) Farbenie.Odfarbi(to);
+        }
+
+        public static void Premenuj(Dom d, string stare, string nove)
+        {
+            if (nove == stare) return;
+            if (nove != CleanName(nove)) throw new OdmietnuteException("Názov „" + nove + "“ Windows nedovolí. Nemôže obsahovať znaky \\ / : * ? \" < > | ani byť prázdny.");
+            string from = Path.Combine(d.Cesta, stare), to = Path.Combine(d.Cesta, nove);
+            if (!Same(stare, nove) && Exists(to)) throw new OdmietnuteException("„" + nove + "“ už v domčeku je.");
+            if (Directory.Exists(from))
+            {
+                if (Same(stare, nove)) { string tmp = Free(d.Cesta, nove + ".tmp"); Directory.Move(from, tmp); from = tmp; } // zmena len velkosti pismen
+                Directory.Move(from, to);
+            }
+            else File.Move(from, to);
+            string povod; Point p;
+            if (d.Povod.TryGetValue(stare, out povod)) { d.Povod.Remove(stare); d.Povod[nove] = Path.Combine(Path.GetDirectoryName(povod), nove); }
+            if (d.Policka.TryGetValue(stare, out p)) { d.Policka.Remove(stare); d.Policka[nove] = p; }
+            Save();
+        }
+
+        /// <summary>Do Kosa, nie natrvalo; ak by sa do Kosa nezmestil, Windows sa opyta.</summary>
+        public static void DoKosa(string[] cesty)
+        {
+            var op = new Native.SHFILEOPSTRUCT { func = 3, from = string.Join("\0", cesty) + "\0", flags = 0x40 | 0x10 | 0x4000 };
+            int e = Native.SHFileOperation(ref op);
+            if (e != 0 && !op.aborted) throw new IOException("Niečo z toho sa do Koša presunúť nedalo, asi je to otvorené v inom programe.");
         }
 
         public static string[] Polozky(Dom d)

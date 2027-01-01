@@ -87,6 +87,10 @@ namespace Domceky
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96f;
         }
 
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+        /// <summary>Domcek nema fokus, preto sa na Control.ModifierKeys neda spolahnut.</summary>
+        public static bool Ctrl { get { return GetAsyncKeyState(0x11) < 0; } }
+
         public static string ClassOf(IntPtr h)
         {
             var sb = new StringBuilder(64); GetClassName(h, sb, 64); return sb.ToString();
