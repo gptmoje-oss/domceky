@@ -128,13 +128,13 @@ namespace Domceky
 
         void Kresli(Graphics g)
         {
-            Tvary.Kresli(g, Dom.Tvar, Dom.Nazov, Dom.Farba, miesto.Size, s, ciel);
-            RectangleF o = Obsah; Color text = Farby.Mix(Dom.Farba, Color.Black, .78f);
-            using (var f = new Font("Segoe UI", 12 * s, GraphicsUnit.Pixel)) using (var b = new SolidBrush(text))
+            Tvary.Kresli(g, Dom.Tvar, Dom.Nazov, Dom.Farba, miesto.Size, s, ciel, Store.Priehladnost);
+            bool obrys = Store.Priehladnost > 0; RectangleF o = Obsah; Color text = Store.Priehladnost == 2 ? Color.White : Farby.Mix(Dom.Farba, Color.Black, .78f);
+            using (var f = new Font("Segoe UI", 12 * s, GraphicsUnit.Pixel))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.LineLimit })
             {
                 GraphicsState st = g.Save(); g.SetClip(o);
-                if (polozky.Length == 0) { sf.LineAlignment = StringAlignment.Center; g.DrawString("Pretiahni sem priečinky", f, b, o, sf); sf.LineAlignment = StringAlignment.Near; }
+                if (polozky.Length == 0) { sf.LineAlignment = StringAlignment.Center; Tvary.Text(g, "Pretiahni sem priečinky", f, sf, o, text, s, obrys); sf.LineAlignment = StringAlignment.Near; }
                 for (int i = 0; i < polozky.Length; i++)
                 {
                     RectangleF r = Miesto(i);
@@ -145,7 +145,7 @@ namespace Domceky
                     string druh; if (druhy.TryGetValue(polozky[i], out druh)) Farbenie.KresliPriecinok(g, ir, Dom.Farba, druh);
                     else { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(Ikona(polozky[i], (int)ik), ir); }
                     string n = Path.GetFileName(polozky[i]); if (n.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) n = n.Substring(0, n.Length - 4);
-                    g.DrawString(n, f, b, new RectangleF(r.X + 3 * s, r.Y + 53 * s, r.Width - 6 * s, 34 * s), sf);
+                    Tvary.Text(g, n, f, sf, new RectangleF(r.X + 3 * s, r.Y + 53 * s, r.Width - 6 * s, 34 * s), text, s, obrys);
                 }
                 if (akcia == Akcia.Vyber)
                     using (var rb = new SolidBrush(Color.FromArgb(50, Dom.Farba))) using (var rp = new Pen(Farby.Mix(Dom.Farba, Color.Black, .25f), s))
@@ -265,6 +265,7 @@ namespace Domceky
             else
             {
                 m.Items.Add("Upraviť názov, farbu a tvar…", null, delegate { app.Uprav(this); });
+                m.Items.Add(app.PonukaPriehladnosti());
                 m.Items.Add("Otvoriť v Prieskumníkovi", null, delegate { Otvor(Dom.Cesta); });
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add("Zrušiť domček…", null, delegate { app.Zrus(this); });

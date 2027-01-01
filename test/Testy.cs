@@ -1,6 +1,6 @@
 using System; using System.Drawing; using System.IO; using System.Linq; using System.Text; using System.Windows.Forms; using System.Collections.Specialized;
 namespace Domceky { 
-  class Aplikacia { public void Vloz(DomOkno o,string[] c){} public void SkontrolujPlochu(){} public void Skus(Action a){} public void Sprava(string s){} public void ObnovVsetky(){} public void Uprav(DomOkno o){} public void Zrus(DomOkno o){} }
+  class Aplikacia { public ToolStripMenuItem PonukaPriehladnosti(){return null;} public void Vloz(DomOkno o,string[] c){} public void SkontrolujPlochu(){} public void Skus(Action a){} public void Sprava(string s){} public void ObnovVsetky(){} public void Uprav(DomOkno o){} public void Zrus(DomOkno o){} }
   static class Program {
   static int zle; static void T(string n, bool ok) { Console.WriteLine((ok ? "ok   " : "ZLE  ") + n); if (!ok) zle++; }
   static bool Odmietne(Dom d, string p) { try { Store.Vloz(d, p); return false; } catch (OdmietnuteException) { return true; } }
@@ -34,8 +34,8 @@ namespace Domceky {
     string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), prof = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     T("odmietne Dokumenty, profil, disk, Windows, domcek", Odmietne(foto, docs) && Odmietne(foto, prof) && Odmietne(foto, "C:\\") && Odmietne(foto, "C:\\windows\\system32") && Odmietne(foto, hud.Cesta) && Odmietne(foto, Store.Root) && Odmietne(foto, prof + "\\Downloads"));
     Store.Uprav(foto, "Obrázky", Color.Green, "sesthran"); T("premenovany", Directory.Exists(Path.Combine(Store.Root, "Obrázky")) && Store.Polozky(foto).Length == 3);
-    File.Delete(Path.Combine(D, "a.b.txt")); 
-    Store.Load(); foto = Store.Domy.First(x => x.Nazov == "Obrázky"); T("nacitane z disku", foto.Povod.Count == 3 && foto.Tvar == "sesthran" && foto.Farba.ToArgb() == Color.Green.ToArgb());
+    File.Delete(Path.Combine(D, "a.b.txt")); Store.Priehladnost = 2; Store.Save(); Store.Priehladnost = 0;
+    Store.Load(); foto = Store.Domy.First(x => x.Nazov == "Obrázky"); T("nacitane z disku", Store.Priehladnost == 2 && foto.Povod.Count == 3 && foto.Tvar == "sesthran" && foto.Farba.ToArgb() == Color.Green.ToArgb());
     Store.Zrus(foto); T("zruseny, vsetko spat", !Directory.Exists(Path.Combine(Store.Root, "Obrázky")) && File.Exists(s1) && File.Exists(p1 + N + "x.txt") && Directory.Exists(p1 + " (2)") && !File.Exists(p1 + N + "desktop.ini"));
     File.WriteAllText(Path.Combine(Store.Root, "domceky.xml"), "pokazene"); Store.Load(); T("pokazene nastavenia: domcek neostane stratny", Store.Domy.Any(x => x.Priecinok == "Hudba"));
     Store.Zrus(Store.Domy.First(x => x.Priecinok == "Hudba")); Directory.Delete(p1, true); Directory.Delete(p1 + " (2)", true); Directory.Delete(p2, true); File.Delete(s1);

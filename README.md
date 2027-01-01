@@ -9,10 +9,13 @@ Farebné domčeky na ploche Windows, do ktorých si odkladáš priečinky, súbo
 - **Nakresliť domček** potiahnutím myši po prázdnej ploche a dať mu meno, farbu a tvar (domček, obdĺžnik, ovál, šesťuholník).
 - **Prefarbiť priečinky** na farbu domčeka. Farbu vidno aj v Prieskumníkovi.
 - **Označiť dôležité priečinky** pravým klikom ako prioritné, pracovné alebo finálne. Ostanú v odtieni domčeka, ale dostanú silný obrys a značku.
+- **Stlmiť domčeky**: v ponuke pri hodinách alebo na domčeku zvoľ Plné, Polopriesvitné alebo Sklo.
 - **Presunúť veľa vecí naraz**: označ ikony na ploche a z ponuky vyber existujúci alebo nový domček.
 - **Vrátiť všetko späť**: pri vytiahnutí na plochu alebo zrušení domčeka dostanú priečinky pôvodný vzhľad. Zrušenie nič nevymaže.
 
 ![Druhy priečinkov](obrazky/druhy.png)
+
+![Priehľadnosť](obrazky/priehladnost.png)
 
 ![Hromadné presunutie](obrazky/hromadne.png)
 

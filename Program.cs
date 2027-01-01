@@ -35,7 +35,7 @@ namespace Domceky
             kreslenie.Tahanie += Nahlad; kreslenie.Zrusene += SkryNahlad; kreslenie.Hotovo += r => Vytvor(r, null);
             kreslenie.Oznacene += PonukniVyber; kreslenie.Klik += p => { if (ponuka != null && !ponuka.Bounds.Contains(p)) ZavriPonuku(); };
 
-            var bmp = new Bitmap(32, 32); using (Graphics g = Graphics.FromImage(bmp)) Tvary.Kresli(g, "dom", "", poslednaFarba, new SizeF(32, 32), .7f, false);
+            var bmp = new Bitmap(32, 32); using (Graphics g = Graphics.FromImage(bmp)) Tvary.Kresli(g, "dom", "", poslednaFarba, new SizeF(32, 32), .7f, false, 0);
             tray.Icon = Icon.FromHandle(bmp.GetHicon()); tray.Text = "Domčeky"; tray.ContextMenuStrip = Ponuka(); tray.Visible = true;
             tray.DoubleClick += delegate { KresliNaPlatno(); };
             if (Store.Domy.Count == 0) BeginInvoke((Action)delegate
@@ -60,6 +60,7 @@ namespace Domceky
             m.Items.Add("Nakresliť nový domček", null, delegate { KresliNaPlatno(); });
             var k = new ToolStripMenuItem("Kresliť ťahaním po ploche") { CheckOnClick = true, Checked = Store.KreslitNaPloche };
             k.Click += delegate { Store.KreslitNaPloche = k.Checked; Store.Save(); }; m.Items.Add(k);
+            m.Items.Add(PonukaPriehladnosti());
             var a = new ToolStripMenuItem("Spúšťať s Windows") { CheckOnClick = true };
             a.Click += delegate { using (RegistryKey r = Registry.CurrentUser.CreateSubKey(RunKey)) if (a.Checked) r.SetValue("Domceky", "\"" + Application.ExecutablePath + "\""); else r.DeleteValue("Domceky", false); };
             m.Opening += delegate { using (RegistryKey r = Registry.CurrentUser.OpenSubKey(RunKey)) a.Checked = r != null && r.GetValue("Domceky") != null; };
@@ -68,6 +69,19 @@ namespace Domceky
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add("Ukončiť", null, delegate { tray.Visible = false; Application.Exit(); });
             return m;
+        }
+
+        /// <summary>Spolocna pre vsetky domceky; rovnaka ponuka je pri hodinach aj na domceku.</summary>
+        public ToolStripMenuItem PonukaPriehladnosti()
+        {
+            var r = new ToolStripMenuItem("Priehľadnosť domčekov"); string[] n = { "Plné", "Polopriesvitné", "Sklo" };
+            for (int i = 0; i < n.Length; i++)
+            {
+                int v = i; var p = new ToolStripMenuItem(n[i]) { Checked = Store.Priehladnost == v };
+                p.Click += delegate { Store.Priehladnost = v; Store.Save(); foreach (DomOkno o in okna) o.Prekresli(); }; r.DropDownItems.Add(p);
+            }
+            r.DropDownOpening += delegate { for (int i = 0; i < n.Length; i++) ((ToolStripMenuItem)r.DropDownItems[i]).Checked = Store.Priehladnost == i; };
+            return r;
         }
 
         void Pridaj(Dom d) { var o = new DomOkno(this, d); okna.Add(o); o.Ukaz(); }
@@ -81,7 +95,7 @@ namespace Domceky
         {
             if (nahlad == null) { nahlad = new VrstvaOkno(Native.WS_EX_TRANSPARENT) { TopMost = true }; IntPtr h = nahlad.Handle; nahlad.Show(); }
             float s = Native.Scale(nahlad.Handle);
-            nahlad.Obraz(r, g => Tvary.Kresli(g, tvar, nazov, c, r.Size, s, true));
+            nahlad.Obraz(r, g => Tvary.Kresli(g, tvar, nazov, c, r.Size, s, true, Store.Priehladnost));
         }
         void SkryNahlad() { if (nahlad != null) { nahlad.Dispose(); nahlad = null; } }
 

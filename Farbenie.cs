@@ -183,26 +183,36 @@ namespace Domceky
             return new PointF(z.Width - 13 * s, z.Height - 13 * s);
         }
 
-        public static void Kresli(Graphics g, string tvar, string nazov, Color c, SizeF z, float s, bool zvyrazni)
+        public static void Kresli(Graphics g, string tvar, string nazov, Color c, SizeF z, float s, bool zvyrazni, int priehladnost)
         {
+            int telo = new[] { 238, 160, 50 }[priehladnost], hlava = new[] { 255, 150, 95 }[priehladnost], obrys = new[] { 255, 210, 170 }[priehladnost];
+            if (zvyrazni) telo = Math.Min(248, telo + 70);
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             float head = Hlava(tvar, z, s);
             using (GraphicsPath p = Obrys(tvar, z, s))
             {
-                using (var b = new SolidBrush(Color.FromArgb(zvyrazni ? 248 : 238, Farby.Mix(c, Color.White, zvyrazni ? .66f : .80f)))) g.FillPath(b, p);
+                using (var b = new SolidBrush(Color.FromArgb(telo, Farby.Mix(c, Color.White, priehladnost == 2 ? .25f : zvyrazni ? .66f : .80f)))) g.FillPath(b, p);
                 // Hlavicka ako prienik oblasti, nie orez, aby mala vyhladene hrany.
                 using (var b = new LinearGradientBrush(new RectangleF(0, 0, z.Width, z.Height), c, c, 90f))
                 {
-                    float k = Math.Min(.999f, head / z.Height); Color off = Color.FromArgb(0, c);
-                    b.InterpolationColors = new ColorBlend { Colors = new[] { c, c, off, off }, Positions = new[] { 0f, k, Math.Min(.9995f, k + .0004f), 1f } };
+                    Color plna = Color.FromArgb(hlava, c); float k = Math.Min(.999f, head / z.Height); Color off = Color.FromArgb(0, c);
+                    b.InterpolationColors = new ColorBlend { Colors = new[] { plna, plna, off, off }, Positions = new[] { 0f, k, Math.Min(.9995f, k + .0004f), 1f } };
                     g.FillPath(b, p);
                 }
-                using (var pen = new Pen(Farby.Mix(c, Color.Black, .25f), (zvyrazni ? 3.5f : 2f) * s) { LineJoin = LineJoin.Round }) g.DrawPath(pen, p);
+                using (var pen = new Pen(Color.FromArgb(obrys, Farby.Mix(c, Color.Black, .25f)), (zvyrazni ? 3.5f : 2f) * s) { LineJoin = LineJoin.Round }) g.DrawPath(pen, p);
             }
             float pad = tvar == "oval" ? z.Width * .2f : tvar == "sesthran" ? z.Width * .17f : 12 * s;
-            using (var f = new Font("Segoe UI", 15 * s, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(Farby.TextNa(c)))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString(nazov, f, b, new RectangleF(pad, head - 30 * s, z.Width - 2 * pad, 26 * s), sf);
+            using (var f = new Font("Segoe UI", 15 * s, FontStyle.Bold, GraphicsUnit.Pixel)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                Text(g, nazov, f, sf, new RectangleF(pad, head - 30 * s, z.Width - 2 * pad, 26 * s), priehladnost == 2 ? Color.White : Farby.TextNa(c), s, priehladnost > 0);
+        }
+
+        /// <summary>Cez priesvitny domcek vidno tapetu, preto text dostane makky obrys v opacnej farbe, aby ostal citatelny.</summary>
+        public static void Text(Graphics g, string t, Font f, StringFormat sf, RectangleF r, Color c, float s, bool obrys)
+        {
+            if (obrys)
+                using (var o = new SolidBrush(c.GetBrightness() > .5f ? Color.FromArgb(95, 0, 0, 0) : Color.FromArgb(95, 255, 255, 255)))
+                    for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; g.DrawString(t, f, o, new RectangleF(r.X + (float)Math.Cos(a) * 1.3f * s, r.Y + (float)Math.Sin(a) * 1.3f * s, r.Width, r.Height), sf); }
+            using (var b = new SolidBrush(c)) g.DrawString(t, f, b, r, sf);
         }
     }
 }
