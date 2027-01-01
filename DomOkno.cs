@@ -165,7 +165,7 @@ namespace Domceky
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.LineLimit })
             {
                 GraphicsState st = g.Save(); float k = Geo.K; if (!Geo.Stranky) g.SetClip(o);
-                if (polozky.Length == 0) { sf.LineAlignment = StringAlignment.Center; Tvary.Text(g, "Pretiahni sem priečinky", f, sf, o, text, s, obrys); sf.LineAlignment = StringAlignment.Near; }
+                if (polozky.Length == 0) { sf.LineAlignment = StringAlignment.Center; Tvary.Text(g, Jazyk.T("Pretiahni sem priečinky"), f, sf, o, text, s, obrys); sf.LineAlignment = StringAlignment.Near; }
                 if (ciel && ciel2.X >= 0)
                 {
                     RectangleF cr = Policko(ciel2);
@@ -293,34 +293,34 @@ namespace Domceky
                 string p = polozky[i];
                 if (!vybrane.Contains(p)) { vybrane.Clear(); vybrane.Add(p); Prekresli(); }
                 string[] v = vybrane.ToArray();
-                if (v.Length == 1) m.Items.Add("Otvoriť", null, delegate { Otvor(p); });
+                if (v.Length == 1) m.Items.Add(Jazyk.T("Otvoriť"), null, delegate { Otvor(p); });
                 string[] foldre = v.Where(druhy.ContainsKey).ToArray();
                 if (foldre.Length > 0)
                 {
                     int px = (int)(20 * s); m.ImageScalingSize = new Size(px, px);
-                    var oznac = new ToolStripMenuItem("Označiť ako"); oznac.DropDown.ImageScalingSize = m.ImageScalingSize;
+                    var oznac = new ToolStripMenuItem(Jazyk.T("Označiť ako")); oznac.DropDown.ImageScalingSize = m.ImageScalingSize;
                     for (int j = 0; j < Farbenie.Druhy.Length; j++)
                     {
                         string druh = Farbenie.Druhy[j]; var obr = new Bitmap(px, px, PixelFormat.Format32bppPArgb);
                         using (Graphics g = Graphics.FromImage(obr)) Farbenie.KresliPriecinok(g, new RectangleF(0, 0, px, px), Dom.Farba, druh);
-                        oznac.DropDownItems.Add(Farbenie.NazvyDruhov[j], obr, delegate { foreach (string q in foldre) app.Skus(delegate { Farbenie.Zafarbi(q, Dom.Farba, druh); }); Nacitaj(); });
+                        oznac.DropDownItems.Add(Jazyk.T(Farbenie.NazvyDruhov[j]), obr, delegate { foreach (string q in foldre) app.Skus(delegate { Farbenie.Zafarbi(q, Dom.Farba, druh); }); Nacitaj(); });
                     }
                     m.Items.Add(oznac);
                 }
-                if (v.Length == 1) m.Items.Add("Premenovať…", null, delegate { Premenuj(p); });
-                if (v.Length == 1) m.Items.Add("Ukázať v Prieskumníkovi", null, delegate { Process.Start("explorer.exe", "/select,\"" + p + "\""); });
-                m.Items.Add(v.Length == 1 ? "Vrátiť tam, kde bol" : "Vrátiť označené (" + v.Length + ") tam, kde boli", null, delegate { foreach (string q in v) { string n = Path.GetFileName(q); app.Skus(delegate { Store.Vrat(Dom, n); }); } Nacitaj(); });
+                if (v.Length == 1) m.Items.Add(Jazyk.T("Premenovať…"), null, delegate { Premenuj(p); });
+                if (v.Length == 1) m.Items.Add(Jazyk.T("Ukázať v Prieskumníkovi"), null, delegate { Process.Start("explorer.exe", "/select,\"" + p + "\""); });
+                m.Items.Add(v.Length == 1 ? Jazyk.T("Vrátiť tam, kde bol") : Jazyk.T("Vrátiť označené ({0}) tam, kde boli", v.Length), null, delegate { foreach (string q in v) { string n = Path.GetFileName(q); app.Skus(delegate { Store.Vrat(Dom, n); }); } Nacitaj(); });
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add(v.Length == 1 ? "Odstrániť do Koša" : "Odstrániť označené (" + v.Length + ") do Koša", null, delegate { app.Skus(delegate { Store.DoKosa(v); }); Nacitaj(); });
+                m.Items.Add(v.Length == 1 ? Jazyk.T("Odstrániť do Koša") : Jazyk.T("Odstrániť označené ({0}) do Koša", v.Length), null, delegate { app.Skus(delegate { Store.DoKosa(v); }); Nacitaj(); });
             }
             else
             {
-                m.Items.Add("Upraviť názov, farbu a tvar…", null, delegate { app.Uprav(this); });
-                if (Dom.Policka.Count > 0) m.Items.Add("Zoradiť podľa názvu", null, delegate { Dom.Policka.Clear(); Store.Save(); Prekresli(); });
+                m.Items.Add(Jazyk.T("Upraviť názov, farbu a tvar…"), null, delegate { app.Uprav(this); });
+                if (Dom.Policka.Count > 0) m.Items.Add(Jazyk.T("Zoradiť podľa názvu"), null, delegate { Dom.Policka.Clear(); Store.Save(); Prekresli(); });
                 m.Items.Add(app.PonukaPriehladnosti());
-                m.Items.Add("Otvoriť v Prieskumníkovi", null, delegate { Otvor(Dom.Cesta); });
+                m.Items.Add(Jazyk.T("Otvoriť v Prieskumníkovi"), null, delegate { Otvor(Dom.Cesta); });
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add("Zrušiť domček…", null, delegate { app.Zrus(this); });
+                m.Items.Add(Jazyk.T("Zrušiť domček…"), null, delegate { app.Zrus(this); });
             }
             m.Closed += delegate { Native.SetWindowPos(Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, 0x13); BeginInvoke((Action)m.Dispose); };
             Native.ForceForeground(Handle); // inak by sa menu nezavrelo kliknutim vedla

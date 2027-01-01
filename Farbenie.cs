@@ -65,7 +65,7 @@ namespace Domceky
 
         static void Set(string ini, string s, string k, string v)
         {
-            if (!Native.WritePrivateProfileString(s, k, v, ini) && v != null) throw new IOException("Farba sa nedala zapísať do " + ini);
+            if (!Native.WritePrivateProfileString(s, k, v, ini) && v != null) throw new IOException(Jazyk.T("Farba sa nedala zapísať do {0}", ini));
         }
         static void Flush(string ini) { Native.WritePrivateProfileString(null, null, null, ini); }
 

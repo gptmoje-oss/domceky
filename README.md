@@ -1,5 +1,7 @@
 # Domčeky
 
+[Slovenčina](README.md) · [English](README.en.md) · [Čeština](README.cs.md) · [Deutsch](README.de.md)
+
 Farebné domčeky na ploche Windows, do ktorých si odkladáš priečinky, súbory a odkazy.
 
 ![Ukážka](obrazky/ukazka.png)
@@ -13,6 +15,7 @@ Farebné domčeky na ploche Windows, do ktorých si odkladáš priečinky, súbo
 - **Usporiadať si obsah**: ikony v domčeku pretiahni, kam chceš, poloha sa zapamätá. Pravým klikom ich premenuješ alebo odstrániš do Koša.
 - **Stlmiť domčeky**: v ponuke pri hodinách alebo na domčeku zvoľ Plné, Polopriesvitné alebo Sklo.
 - **Presunúť veľa vecí naraz**: označ ikony na ploche a z ponuky vyber existujúci alebo nový domček.
+- **Štyri jazyky**: slovenčina, angličtina, čeština a nemčina. Appka si vezme jazyk Windows, zmeníš ho v ponuke pri hodinách.
 - **Vrátiť všetko späť**: pri vytiahnutí na plochu alebo zrušení domčeka dostanú priečinky pôvodný vzhľad. Zrušenie nič nevymaže.
 
 ![Tvary](obrazky/tvary.png)
@@ -30,6 +33,12 @@ Obsah domčeka sa naozaj presunie do `%USERPROFILE%\Domceky\<meno domčeka>`, ta
 Domčeky kreslí na plochu bežiaca appka. Pri prvom domčeku sa spýta, či sa má spúšťať s Windows. Bez toho domčeky po reštarte neuvidíš, kým ju nespustíš, ale ich obsah ostáva na mieste.
 
 Farba priečinka je ikona zapísaná v jeho `desktop.ini`. Pôvodné nastavenie sa odloží a pri vrátení obnoví.
+
+![](obrazky/jazyky.png)
+
+## Ďalší jazyk
+
+Všetky texty sú v `Jazyk.cs`. Nový jazyk pridáš ako ďalší stĺpec v tabuľke a doplníš jeho kód a meno.
 
 ## Zostavenie
 

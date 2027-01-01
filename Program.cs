@@ -41,7 +41,7 @@ namespace Domceky
             if (Store.Domy.Count == 0) BeginInvoke((Action)delegate
             {
                 // Appka nema hlavne okno; bez tejto spravy to pri prvom spusteni vyzera, ze sa nic nestalo.
-                if (MessageBox.Show("Domčeky bežia. Ich ikonu nájdeš vpravo dole pri hodinách, niekedy je schovaná pod šípkou ^.\n\nNový domček nakreslíš potiahnutím myši po prázdnej ploche.\n\nChceš hneď teraz nakresliť prvý?", "Domčeky", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) KresliNaPlatno();
+                if (MessageBox.Show(Jazyk.T("Domčeky bežia. Ich ikonu nájdeš vpravo dole pri hodinách, niekedy je schovaná pod šípkou ^.\n\nNový domček nakreslíš potiahnutím myši po prázdnej ploche.\n\nChceš hneď teraz nakresliť prvý?"), "Domčeky", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) KresliNaPlatno();
             });
 
             plochaTimer.Tick += delegate { plochaTimer.Stop(); OdfarbiPlochu(); };
@@ -64,7 +64,7 @@ namespace Domceky
         {
             if (Store.SpustanieSpytane || Store.Domy.Count == 0) return;
             if (SpustatSWindows) { Store.SpustanieSpytane = true; Store.Save(); return; }
-            DialogResult d = MessageBox.Show("Majú sa Domčeky spúšťať spolu s Windows?\n\nAk nie, po reštarte domčeky na ploche neuvidíš, kým appku nespustíš. Ich obsah ostáva v priečinku " + Store.Root + ".\n\nZmeniť to môžeš v ponuke pri hodinách.", "Domčeky", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            DialogResult d = MessageBox.Show(Jazyk.T("Majú sa Domčeky spúšťať spolu s Windows?\n\nAk nie, po reštarte domčeky na ploche neuvidíš, kým appku nespustíš. Ich obsah ostáva v priečinku {0}.\n\nZmeniť to môžeš v ponuke pri hodinách.", Store.Root), "Domčeky", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             Skus(delegate { if (d == DialogResult.Yes) SpustatSWindows = true; }); Store.SpustanieSpytane = true; Store.Save();
         }
 
@@ -73,28 +73,35 @@ namespace Domceky
         ContextMenuStrip Ponuka()
         {
             var m = new ContextMenuStrip();
-            m.Items.Add("Nakresliť nový domček", null, delegate { KresliNaPlatno(); });
-            m.Items.Add("Nakresliť vlastný tvar", null, delegate { KresliVlastny(); });
-            var k = new ToolStripMenuItem("Kresliť ťahaním po ploche") { CheckOnClick = true, Checked = Store.KreslitNaPloche };
+            m.Items.Add(Jazyk.T("Nakresliť nový domček"), null, delegate { KresliNaPlatno(); });
+            m.Items.Add(Jazyk.T("Nakresliť vlastný tvar"), null, delegate { KresliVlastny(); });
+            var k = new ToolStripMenuItem(Jazyk.T("Kresliť ťahaním po ploche")) { CheckOnClick = true, Checked = Store.KreslitNaPloche };
             k.Click += delegate { Store.KreslitNaPloche = k.Checked; Store.Save(); }; m.Items.Add(k);
             m.Items.Add(PonukaPriehladnosti());
-            var a = new ToolStripMenuItem("Spúšťať s Windows") { CheckOnClick = true };
+            var a = new ToolStripMenuItem(Jazyk.T("Spúšťať s Windows")) { CheckOnClick = true };
             a.Click += delegate { Skus(delegate { SpustatSWindows = a.Checked; }); Store.SpustanieSpytane = true; Store.Save(); };
             m.Opening += delegate { a.Checked = SpustatSWindows; };
             m.Items.Add(a);
-            m.Items.Add("Otvoriť priečinok s domčekmi", null, delegate { Process.Start(new ProcessStartInfo(Store.Root) { UseShellExecute = true }); });
+            var j = new ToolStripMenuItem(Jazyk.Kod == "en" ? "Language" : Jazyk.T("Jazyk") + " (Language)");
+            for (int i = 0; i < Jazyk.Kody.Length; i++)
+            {
+                string kod = Jazyk.Kody[i];
+                j.DropDownItems.Add(new ToolStripMenuItem(Jazyk.Mena[i], null, delegate { Jazyk.Nastav(kod); Store.Save(); BeginInvoke((Action)delegate { tray.ContextMenuStrip = Ponuka(); foreach (DomOkno o in okna) o.Prekresli(); }); }) { Checked = Jazyk.Kod == kod });
+            }
+            m.Items.Add(j);
+            m.Items.Add(Jazyk.T("Otvoriť priečinok s domčekmi"), null, delegate { Process.Start(new ProcessStartInfo(Store.Root) { UseShellExecute = true }); });
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Ukončiť", null, delegate { tray.Visible = false; Application.Exit(); });
+            m.Items.Add(Jazyk.T("Ukončiť"), null, delegate { tray.Visible = false; Application.Exit(); });
             return m;
         }
 
         /// <summary>Spolocna pre vsetky domceky; rovnaka ponuka je pri hodinach aj na domceku.</summary>
         public ToolStripMenuItem PonukaPriehladnosti()
         {
-            var r = new ToolStripMenuItem("Priehľadnosť domčekov"); string[] n = { "Plné", "Polopriesvitné", "Sklo" };
+            var r = new ToolStripMenuItem(Jazyk.T("Priehľadnosť domčekov")); string[] n = { "Plné", "Polopriesvitné", "Sklo" };
             for (int i = 0; i < n.Length; i++)
             {
-                int v = i; var p = new ToolStripMenuItem(n[i]) { Checked = Store.Priehladnost == v };
+                int v = i; var p = new ToolStripMenuItem(Jazyk.T(n[i])) { Checked = Store.Priehladnost == v };
                 p.Click += delegate { Store.Priehladnost = v; Store.Save(); foreach (DomOkno o in okna) o.Prekresli(); }; r.DropDownItems.Add(p);
             }
             r.DropDownOpening += delegate { for (int i = 0; i < n.Length; i++) ((ToolStripMenuItem)r.DropDownItems[i]).Checked = Store.Priehladnost == i; };
@@ -107,7 +114,7 @@ namespace Domceky
         void DisplejSaZmenil(object o, EventArgs e) { BeginInvoke((Action)delegate { restartTimer.Stop(); restartTimer.Start(); }); }
 
         // ---- novy domcek ----
-        void Nahlad(Rectangle r) { Nahlad(r, "Nový domček", poslednaFarba, poslednyTvar); }
+        void Nahlad(Rectangle r) { Nahlad(r, Jazyk.T("Nový domček"), poslednaFarba, poslednyTvar); }
         void Nahlad(Rectangle r, string nazov, Color c, string tvar)
         {
             Vrstva();
@@ -146,7 +153,7 @@ namespace Domceky
                 Skus(delegate
                 {
                     string[] c = VyberPlochy.Cesty().ToArray();
-                    if (c.Length == 0) Sprava("Medzi označenými ikonami nie je nič, čo sa dá presunúť. Tento počítač, Kôš a samotné Domčeky ostávajú na ploche."); else co(c);
+                    if (c.Length == 0) Sprava(Jazyk.T("Medzi označenými ikonami nie je nič, čo sa dá presunúť. Tento počítač, Kôš a samotné Domčeky ostávajú na ploche.")); else co(c);
                 });
             });
         }
@@ -157,11 +164,11 @@ namespace Domceky
             foreach (string p in cesty)
                 try { Store.Vloz(o.Dom, p); }
                 catch (OdmietnuteException x) { chyby.Add(x.Message); }
-                catch (UnauthorizedAccessException) { chyby.Add("„" + Path.GetFileName(p) + "“ sa nedá presunúť: chýbajú práva alebo ho používa iný program."); }
-                catch (IOException) { chyby.Add("„" + Path.GetFileName(p) + "“ sa nedá presunúť: asi je v ňom niečo otvorené. Zavri to a skús znova."); }
+                catch (UnauthorizedAccessException) { chyby.Add(Jazyk.T("„{0}“ sa nedá presunúť: chýbajú práva alebo ho používa iný program.", Path.GetFileName(p))); }
+                catch (IOException) { chyby.Add(Jazyk.T("„{0}“ sa nedá presunúť: asi je v ňom niečo otvorené. Zavri to a skús znova.", Path.GetFileName(p))); }
             ObnovVsetky();
-            if (chyby.Count > 8) { int viac = chyby.Count - 8; chyby.RemoveRange(8, viac); chyby.Add("…a ďalšie: " + viac); }
-            if (chyby.Count > 0) Sprava((cesty.Length > 1 ? "Ostatné sú v domčeku, toto ostalo na mieste:\n\n" : "") + string.Join("\n\n", chyby.ToArray()));
+            if (chyby.Count > 8) { int viac = chyby.Count - 8; chyby.RemoveRange(8, viac); chyby.Add(Jazyk.T("…a ďalšie: {0}", viac)); }
+            if (chyby.Count > 0) Sprava((cesty.Length > 1 ? Jazyk.T("Ostatné sú v domčeku, toto ostalo na mieste:") + "\n\n" : "") + string.Join("\n\n", chyby.ToArray()));
         }
 
         void Vytvor(Rectangle r, string[] obsah) { Vytvor(r, obsah, poslednyTvar); }
@@ -170,7 +177,7 @@ namespace Domceky
             if (panel != null) { panel.Close(); }
             float s = Native.Scale(Handle); Size min = DomOkno.Min(s);
             r.Size = new Size(Math.Max(r.Width, min.Width), Math.Max(r.Height, min.Height));
-            Otvor(new PanelDomceka("Nový domček", "Vytvoriť", "", poslednaFarba, tvarNaZaciatok, s, true), r, obsah == null ? 0 : obsah.Length, delegate(PanelDomceka p)
+            Otvor(new PanelDomceka(Jazyk.T("Nový domček"), Jazyk.T("Vytvoriť"), "", poslednaFarba, tvarNaZaciatok, s, true), r, obsah == null ? 0 : obsah.Length, delegate(PanelDomceka p)
             {
                 Dom d = Store.Novy(p.Nazov, p.Farba, p.Tvar, p.Miesto); poslednaFarba = p.Farba; if (Tvary.Pravidelny(p.Tvar)) poslednyTvar = p.Tvar; Pridaj(d);
                 if (obsah != null) Vloz(okna[okna.Count - 1], obsah);
@@ -201,7 +208,7 @@ namespace Domceky
         {
             if (panel != null) panel.Close();
             Dom d = o.Dom;
-            Otvor(new PanelDomceka("Upraviť domček", "Uložiť", d.Nazov, d.Farba, d.Tvar, Native.Scale(o.Handle), false), d.Miesto, Store.Polozky(d).Length, delegate(PanelDomceka p)
+            Otvor(new PanelDomceka(Jazyk.T("Upraviť domček"), Jazyk.T("Uložiť"), d.Nazov, d.Farba, d.Tvar, Native.Scale(o.Handle), false), d.Miesto, Store.Polozky(d).Length, delegate(PanelDomceka p)
             {
                 o.Nesleduj(); // otvorene sledovanie by zablokovalo premenovanie priecinka
                 try { Store.Uprav(d, p.Nazov, p.Farba, p.Tvar, p.Miesto); } finally { o.Sleduj(); o.NaMiesto(); o.Nacitaj(); }
@@ -212,11 +219,11 @@ namespace Domceky
         void Otvor(PanelDomceka p, Rectangle r, int n, Action<PanelDomceka> hotovo)
         {
             float s = Native.Scale(Handle); string tvar = p.Tvar;
-            panel = p; p.Miesto = p.Text == "Nový domček" ? PreObsah(r, n, s, tvar) : r; p.Location = PanelDomceka.Vedla(p.Miesto, p.Size);
+            panel = p; p.Miesto = p.JeNovy ? PreObsah(r, n, s, tvar) : r; p.Location = PanelDomceka.Vedla(p.Miesto, p.Size);
             Action ukaz = delegate
             {
                 if (p.Tvar != tvar) { tvar = p.Tvar; p.Miesto = PreObsah(r, n, s, tvar); }
-                Nahlad(p.Miesto, p.Nazov == "" ? "Nový domček" : p.Nazov, p.Farba, p.Tvar);
+                Nahlad(p.Miesto, p.Nazov == "" ? Jazyk.T("Nový domček") : p.Nazov, p.Farba, p.Tvar);
             };
             p.Zmena += ukaz;
             p.KreslitVlastny += delegate
@@ -247,11 +254,11 @@ namespace Domceky
             p.Obrys += delegate(IList<PointF> b)
             {
                 RectangleF r; vysledok = VolnyTvar.ZTahu(b, out r);
-                if (vysledok == null) { Napoveda("To bolo príliš malé. Obtiahni väčší tvar jedným ťahom.", s); return; }
+                if (vysledok == null) { Napoveda(Jazyk.T("To bolo príliš malé. Obtiahni väčší tvar jedným ťahom."), s); return; }
                 kde = Rectangle.Round(r); p.Close();
             };
             p.FormClosed += delegate { SkryNahlad(); BeginInvoke((Action)p.Dispose); hotovo(vysledok, kde); };
-            p.Shown += delegate { BeginInvoke((Action)delegate { if (!p.IsDisposed && p.Visible) Napoveda("Nakresli obrys jedným ťahom, uzavrie sa sám. Esc zruší.", s); }); };
+            p.Shown += delegate { BeginInvoke((Action)delegate { if (!p.IsDisposed && p.Visible) Napoveda(Jazyk.T("Nakresli obrys jedným ťahom, uzavrie sa sám. Esc zruší."), s); }); };
             p.Show();
         }
 
@@ -278,7 +285,7 @@ namespace Domceky
 
         void Napoveda(string t, float s)
         {
-            Vrstva(); Rectangle w = Screen.FromPoint(Cursor.Position).WorkingArea; var r = new Rectangle(0, 0, (int)(560 * s), (int)(52 * s)); r.X = w.X + (w.Width - r.Width) / 2; r.Y = w.Y + (int)(60 * s);
+            Vrstva(); Rectangle w = Screen.FromPoint(Cursor.Position).WorkingArea; var r = new Rectangle(0, 0, (int)(700 * s), (int)(52 * s)); r.X = w.X + (w.Width - r.Width) / 2; r.Y = w.Y + (int)(60 * s);
             nahlad.Obraz(r, delegate(Graphics g)
             {
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
@@ -290,7 +297,7 @@ namespace Domceky
         public void Zrus(DomOkno o)
         {
             int n = Store.Polozky(o.Dom).Length;
-            string t = "Zrušiť domček „" + o.Dom.Nazov + "“?" + (n > 0 ? "\n\nNič sa nevymaže. Obsah (" + n + ") sa vráti tam, kde bol, a priečinky dostanú pôvodný vzhľad." : "");
+            string t = Jazyk.T("Zrušiť domček „{0}“?", o.Dom.Nazov) + (n > 0 ? "\n\n" + Jazyk.T("Nič sa nevymaže. Obsah ({0}) sa vráti tam, kde bol, a priečinky dostanú pôvodný vzhľad.", n) : "");
             if (MessageBox.Show(t, "Domčeky", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             o.Nesleduj(); Skus(delegate { Store.Zrus(o.Dom); });
             if (Store.Domy.Contains(o.Dom)) { o.Sleduj(); o.Nacitaj(); } else { okna.Remove(o); o.Dispose(); }
@@ -304,7 +311,7 @@ namespace Domceky
                 try { Farbenie.Odfarbi(d); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
-        public void Skus(Action a) { try { a(); } catch (Exception x) { Program.Log(x); Sprava("Nepodarilo sa to: " + x.Message); } }
+        public void Skus(Action a) { try { a(); } catch (Exception x) { Program.Log(x); Sprava(Jazyk.T("Nepodarilo sa to: {0}", x.Message)); } }
         public void Sprava(string t) { MessageBox.Show(t, "Domčeky", MessageBoxButtons.OK, MessageBoxIcon.Information); }
 
         protected override void WndProc(ref Message m)
@@ -331,11 +338,11 @@ namespace Domceky
             using (new Mutex(true, "Domceky-jedna-instancia", out prvy))
             {
                 Native.EnableDpi(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-                if (!prvy) { MessageBox.Show("Domčeky už bežia. Ich ikonu nájdeš vpravo dole pri hodinách.", "Domčeky"); return; }
+                if (!prvy) { Store.Load(); MessageBox.Show(Jazyk.T("Domčeky už bežia. Ich ikonu nájdeš vpravo dole pri hodinách."), "Domčeky"); return; }
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-                Application.ThreadException += (o, e) => { Log(e.Exception); MessageBox.Show("Niečo sa pokazilo: " + e.Exception.Message, "Domčeky"); };
+                Application.ThreadException += (o, e) => { Log(e.Exception); MessageBox.Show(Jazyk.T("Niečo sa pokazilo: {0}", e.Exception.Message), "Domčeky"); };
                 try { using (var a = new Aplikacia()) Application.Run(); }
-                catch (Exception x) { Log(x); MessageBox.Show("Domčeky sa nepodarilo spustiť:\n\n" + x, "Domčeky", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch (Exception x) { Log(x); MessageBox.Show(Jazyk.T("Domčeky sa nepodarilo spustiť:") + "\n\n" + x, "Domčeky", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             }
         }
     }

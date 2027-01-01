@@ -20,7 +20,7 @@ namespace Domceky
         {
             this.ui = ui; proc = Hook;
             hook = Native.SetWindowsHookEx(14, proc, Native.GetModuleHandle(null), 0);
-            if (hook == IntPtr.Zero) throw new InvalidOperationException("Sledovanie myši sa nedalo zapnúť.");
+            if (hook == IntPtr.Zero) throw new InvalidOperationException(Jazyk.T("Sledovanie myši sa nedalo zapnúť."));
         }
 
         static bool JePlocha(IntPtr h)

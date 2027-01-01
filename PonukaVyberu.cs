@@ -20,10 +20,10 @@ namespace Domceky
             BackColor = Color.White; Font = new Font("Segoe UI", 13 * s, GraphicsUnit.Pixel);
             Func<float, int> I = v => (int)Math.Round(v * s);
             int w = I(230), y = I(10), x = I(10);
-            var l = new Label { Text = "Označené: " + pocet, ForeColor = Color.FromArgb(90, 95, 105) }; l.SetBounds(x, y, w, I(20)); Controls.Add(l); y += I(24);
-            var novy = Tlacidlo("Zavrieť do nového domčeka", Color.White); novy.SetBounds(x, y, w, I(32)); novy.Click += delegate { Novy(); }; y += I(38);
+            var l = new Label { Text = Jazyk.T("Označené: {0}", pocet), ForeColor = Color.FromArgb(90, 95, 105) }; l.SetBounds(x, y, w, I(20)); Controls.Add(l); y += I(24);
+            var novy = Tlacidlo(Jazyk.T("Zavrieť do nového domčeka"), Color.White); novy.SetBounds(x, y, w, I(32)); novy.Click += delegate { Novy(); }; y += I(38);
             Dom[] d = domy.ToArray();
-            if (d.Length > 0) { var l2 = new Label { Text = "Presunúť do domčeka", ForeColor = Color.FromArgb(90, 95, 105) }; l2.SetBounds(x, y, w, I(20)); Controls.Add(l2); y += I(22); }
+            if (d.Length > 0) { var l2 = new Label { Text = Jazyk.T("Presunúť do domčeka"), ForeColor = Color.FromArgb(90, 95, 105) }; l2.SetBounds(x, y, w, I(20)); Controls.Add(l2); y += I(22); }
             var panel = new Panel { AutoScroll = true }; int riadok = I(34), vyska = Math.Min(d.Length, 8) * riadok; panel.SetBounds(x, y, w, vyska); if (d.Length > 0) Controls.Add(panel);
             int bw = d.Length > 8 ? w - SystemInformation.VerticalScrollBarWidth : w;
             for (int i = 0; i < d.Length; i++) { Dom dom = d[i]; var b = Tlacidlo(dom.Nazov, dom.Farba); b.Parent = panel; b.SetBounds(0, i * riadok, bw, I(30)); b.Click += delegate { DoDomu(dom); }; }

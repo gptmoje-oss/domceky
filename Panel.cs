@@ -16,6 +16,7 @@ namespace Domceky
         public event Action Zmena, KreslitVlastny;
         readonly TextBox meno = new TextBox(); readonly Button ok = new Button();
         readonly float s; readonly bool novy;
+        public bool JeNovy { get { return novy; } }
 
         public PanelDomceka(string nadpis, string tlacidlo, string nazov, Color farba, string tvar, float scale, bool novy)
         {
@@ -24,8 +25,8 @@ namespace Domceky
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; KeyPreview = true;
             BackColor = Color.White; ClientSize = Z(316, 344);
 
-            Popis("Názov", 12); meno.SetBounds(I(16), I(34), I(284), I(26)); meno.MaxLength = 60; meno.Text = nazov; Controls.Add(meno);
-            Popis("Farba", 70);
+            Popis(Jazyk.T("Názov"), 12); meno.SetBounds(I(16), I(34), I(284), I(26)); meno.MaxLength = 60; meno.Text = nazov; Controls.Add(meno);
+            Popis(Jazyk.T("Farba"), 70);
             Color[] farby = Farby.Paleta.Select(ColorTranslator.FromHtml).ToArray();
             for (int i = 0; i < farby.Length; i++)
             {
@@ -33,13 +34,13 @@ namespace Domceky
                 b.Paint += (o, e) => { Vypln(e.Graphics, b, c, Farba.ToArgb() == c.ToArgb()); };
                 b.Click += delegate { Farba = c; Zmenene(); };
             }
-            var ina = Dlazdica(16 + 4 * 48, 128, 90, 30); ina.Text = "Iná…";
+            var ina = Dlazdica(16 + 4 * 48, 128, 90, 30); ina.Text = Jazyk.T("Iná…");
             ina.Click += delegate { using (var d = new ColorDialog { Color = Farba, FullOpen = true }) if (d.ShowDialog(this) == DialogResult.OK) { Farba = Color.FromArgb(255, d.Color); Zmenene(); } };
-            Popis("Tvar", 166);
+            Popis(Jazyk.T("Tvar"), 166);
             var bubliny = new ToolTip();
             for (int i = 0; i < Tvary.Vsetky.Length; i++)
             {
-                string t = Tvary.Vsetky[i]; var b = Dlazdica(16 + i % 4 * 72, 188 + i / 4 * 52, 66, 46); b.AccessibleName = Tvary.Nazvy[i]; bubliny.SetToolTip(b, Tvary.Nazvy[i]);
+                string t = Tvary.Vsetky[i]; var b = Dlazdica(16 + i % 4 * 72, 188 + i / 4 * 52, 66, 46); b.AccessibleName = Jazyk.T(Tvary.Nazvy[i]); bubliny.SetToolTip(b, Jazyk.T(Tvary.Nazvy[i]));
                 b.Paint += (o, e) =>
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -51,7 +52,7 @@ namespace Domceky
                 };
                 b.Click += delegate { Tvar = t; Zmenene(); };
             }
-            var vl = Dlazdica(16 + 3 * 72, 240, 66, 46); vl.AccessibleName = "Vlastný tvar"; bubliny.SetToolTip(vl, "Nakresliť vlastný tvar");
+            var vl = Dlazdica(16 + 3 * 72, 240, 66, 46); vl.AccessibleName = Jazyk.T("Vlastný tvar"); bubliny.SetToolTip(vl, Jazyk.T("Nakresliť vlastný tvar"));
             vl.Paint += (o, e) =>
             {
                 Graphics g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; bool moj = VolnyTvar.Body(Tvar) != null; g.TranslateTransform((vl.Width - 38 * s) / 2, (vl.Height - 30 * s) / 2);
@@ -61,7 +62,7 @@ namespace Domceky
                 using (var br = new SolidBrush(Color.FromArgb(90, 97, 110))) { g.FillPolygon(br, new[] { new PointF(20 * s, 24 * s), new PointF(21.5f * s, 17.5f * s), new PointF(26.5f * s, 22.5f * s) }); g.FillPolygon(br, new[] { new PointF(22.8f * s, 16.2f * s), new PointF(33 * s, 6 * s), new PointF(38 * s, 11 * s), new PointF(27.8f * s, 21.2f * s) }); }
             };
             vl.Click += delegate { if (KreslitVlastny != null) KreslitVlastny(); };
-            var zrus = new Button { Text = "Zrušiť", DialogResult = DialogResult.Cancel }; zrus.SetBounds(I(108), I(302), I(90), I(30)); Controls.Add(zrus);
+            var zrus = new Button { Text = Jazyk.T("Zrušiť"), DialogResult = DialogResult.Cancel }; zrus.SetBounds(I(108), I(302), I(90), I(30)); Controls.Add(zrus);
             ok.Text = tlacidlo; ok.SetBounds(I(206), I(302), I(94), I(30)); Controls.Add(ok);
             ok.Click += delegate { DialogResult = DialogResult.OK; Close(); }; zrus.Click += delegate { Close(); };
             AcceptButton = ok; CancelButton = zrus;

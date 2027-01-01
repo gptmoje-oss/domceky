@@ -68,7 +68,7 @@ namespace Domceky
                     if (!Tvary.Platny(d.Tvar)) d.Tvar = "dom";
                     list.Add(d);
                 }
-                KreslitNaPloche = x.DocumentElement.GetAttribute("kreslit") != "0"; SpustanieSpytane = x.DocumentElement.GetAttribute("spustanieSpytane") == "1";
+                KreslitNaPloche = x.DocumentElement.GetAttribute("kreslit") != "0"; Jazyk.Nastav(x.DocumentElement.HasAttribute("jazyk") ? x.DocumentElement.GetAttribute("jazyk") : "sk"); SpustanieSpytane = x.DocumentElement.GetAttribute("spustanieSpytane") == "1";
                 int pr; Priehladnost = int.TryParse(x.DocumentElement.GetAttribute("priehladnost"), out pr) ? Math.Max(0, Math.Min(2, pr)) : 0;
                 Domy = list; return true;
             }
@@ -78,7 +78,7 @@ namespace Domceky
         public static void Save()
         {
             var x = new XmlDocument(); XmlElement root = x.CreateElement("domceky"); x.AppendChild(root);
-            root.SetAttribute("kreslit", KreslitNaPloche ? "1" : "0"); if (SpustanieSpytane) root.SetAttribute("spustanieSpytane", "1"); root.SetAttribute("priehladnost", Priehladnost.ToString(CultureInfo.InvariantCulture));
+            root.SetAttribute("kreslit", KreslitNaPloche ? "1" : "0"); root.SetAttribute("jazyk", Jazyk.Kod); if (SpustanieSpytane) root.SetAttribute("spustanieSpytane", "1"); root.SetAttribute("priehladnost", Priehladnost.ToString(CultureInfo.InvariantCulture));
             foreach (Dom d in Domy)
             {
                 XmlElement e = x.CreateElement("dom"); root.AppendChild(e);
@@ -123,7 +123,7 @@ namespace Domceky
             else
             {
                 var op = new Native.SHFILEOPSTRUCT { func = 1, from = from + "\0", to = to + "\0", flags = 0x10 | 0x200 }; // FO_MOVE, bez potvrdzovania
-                if (Native.SHFileOperation(ref op) != 0 || op.aborted) throw new IOException("Presun sa nedokončil: " + from);
+                if (Native.SHFileOperation(ref op) != 0 || op.aborted) throw new IOException(Jazyk.T("Presun sa nedokončil: {0}", from));
             }
             Native.SHChangeNotify(Directory.Exists(to) ? 0x10 : 0x4, 5, from, IntPtr.Zero); // RMDIR / DELETE: Prieskumnik hned prekresli
             Native.SHChangeNotify(Directory.Exists(to) ? 0x8 : 0x2, 5, to, IntPtr.Zero);    // MKDIR / CREATE
@@ -133,26 +133,26 @@ namespace Domceky
         public static void CheckMovable(string path)
         {
             string p = Norm(path), name = Path.GetFileName(p);
-            if (name.Length == 0 || p.Length <= 3) throw new OdmietnuteException("Celý disk sa do domčeka uložiť nedá.");
-            if (Within(Root, p) || Same(Path.GetDirectoryName(p), Root)) throw new OdmietnuteException("Domček sa nedá vložiť do domčeka.");
+            if (name.Length == 0 || p.Length <= 3) throw new OdmietnuteException(Jazyk.T("Celý disk sa do domčeka uložiť nedá."));
+            if (Within(Root, p) || Same(Path.GetDirectoryName(p), Root)) throw new OdmietnuteException(Jazyk.T("Domček sa nedá vložiť do domčeka."));
             foreach (Environment.SpecialFolder f in Enum.GetValues(typeof(Environment.SpecialFolder)))
             {
                 string s = Environment.GetFolderPath(f);
-                if (s.Length > 3 && Within(Norm(s), p)) throw new OdmietnuteException("„" + name + "“ je systémový priečinok Windows, preto ho nepresúvam. Vlož radšej priečinky, ktoré sú v ňom.");
+                if (s.Length > 3 && Within(Norm(s), p)) throw new OdmietnuteException(Jazyk.T("„{0}“ je systémový priečinok Windows, preto ho nepresúvam. Vlož radšej priečinky, ktoré sú v ňom.", name));
             }
             foreach (var f in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
             {
                 string s = Environment.GetFolderPath(f);
-                if (s.Length > 3 && Within(p, Norm(s))) throw new OdmietnuteException("„" + name + "“ patrí programom alebo Windows, preto ho nepresúvam.");
+                if (s.Length > 3 && Within(p, Norm(s))) throw new OdmietnuteException(Jazyk.T("„{0}“ patrí programom alebo Windows, preto ho nepresúvam.", name));
             }
             string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-            if (Same(p, downloads) || Same(p, Path.Combine(Path.GetDirectoryName(downloads), "OneDrive"))) throw new OdmietnuteException("„" + name + "“ je systémový priečinok Windows, preto ho nepresúvam.");
+            if (Same(p, downloads) || Same(p, Path.Combine(Path.GetDirectoryName(downloads), "OneDrive"))) throw new OdmietnuteException(Jazyk.T("„{0}“ je systémový priečinok Windows, preto ho nepresúvam.", name));
         }
 
         public static void Vloz(Dom d, string path)
         {
             path = Norm(path);
-            if (!Exists(path)) throw new OdmietnuteException("„" + Path.GetFileName(path) + "“ sa nenašiel.");
+            if (!Exists(path)) throw new OdmietnuteException(Jazyk.T("„{0}“ sa nenašiel.", Path.GetFileName(path)));
             string parent = Path.GetDirectoryName(path);
             if (Same(parent, d.Cesta)) return;
             CheckMovable(path);
@@ -180,9 +180,9 @@ namespace Domceky
         public static void Premenuj(Dom d, string stare, string nove)
         {
             if (nove == stare) return;
-            if (nove != CleanName(nove)) throw new OdmietnuteException("Názov „" + nove + "“ Windows nedovolí. Nemôže obsahovať znaky \\ / : * ? \" < > | ani byť prázdny.");
+            if (nove != CleanName(nove)) throw new OdmietnuteException(Jazyk.T("Názov „{0}“ Windows nedovolí. Nemôže obsahovať znaky \\ / : * ? \" < > | ani byť prázdny.", nove));
             string from = Path.Combine(d.Cesta, stare), to = Path.Combine(d.Cesta, nove);
-            if (!Same(stare, nove) && Exists(to)) throw new OdmietnuteException("„" + nove + "“ už v domčeku je.");
+            if (!Same(stare, nove) && Exists(to)) throw new OdmietnuteException(Jazyk.T("„{0}“ už v domčeku je.", nove));
             if (Directory.Exists(from))
             {
                 if (Same(stare, nove)) { string tmp = Free(d.Cesta, nove + ".tmp"); Directory.Move(from, tmp); from = tmp; } // zmena len velkosti pismen
@@ -200,7 +200,7 @@ namespace Domceky
         {
             var op = new Native.SHFILEOPSTRUCT { func = 3, from = string.Join("\0", cesty) + "\0", flags = 0x40 | 0x10 | 0x4000 };
             int e = Native.SHFileOperation(ref op);
-            if (e != 0 && !op.aborted) throw new IOException("Niečo z toho sa do Koša presunúť nedalo, asi je to otvorené v inom programe.");
+            if (e != 0 && !op.aborted) throw new IOException(Jazyk.T("Niečo z toho sa do Koša presunúť nedalo, asi je to otvorené v inom programe."));
         }
 
         public static string[] Polozky(Dom d)
