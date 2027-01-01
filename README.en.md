@@ -6,6 +6,12 @@ Colorful houses on your Windows desktop where you keep your folders, files and s
 
 ![Preview](obrazky/ukazka.png)
 
+## Download
+
+**[Download Domceky.exe](https://github.com/gptmoje-oss/domceky/releases/latest/download/Domceky.exe)** for Windows 10 and 11. There is no installer: save the file wherever you like and run it.
+
+The app is not digitally signed, so Windows may show a warning the first time. If you would rather not trust it, build it from this code as described below.
+
 ## What it does
 
 - **Draw a house** by dragging the mouse across an empty part of the desktop, then give it a name, a color and a shape (house, rectangle, oval, hexagon, triangle, star, heart).

@@ -6,6 +6,12 @@ Barevné domečky na ploše Windows, do kterých si odkládáš složky, soubory
 
 ![Ukázka](obrazky/ukazka.png)
 
+## Stažení
+
+**[Stáhnout Domceky.exe](https://github.com/gptmoje-oss/domceky/releases/latest/download/Domceky.exe)** pro Windows 10 a 11. Nic se neinstaluje, soubor ulož, kam chceš, a spusť ho.
+
+Aplikace není digitálně podepsaná, proto Windows při prvním spuštění může zobrazit upozornění. Pokud jí nechceš věřit, sestav si ji z tohoto kódu podle návodu níže.
+
 ## Co to umí
 
 - **Nakreslit domeček** tažením myši po prázdné ploše a dát mu jméno, barvu a tvar (domeček, obdélník, ovál, šestiúhelník, trojúhelník, hvězda, srdce).

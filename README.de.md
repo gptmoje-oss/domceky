@@ -6,6 +6,12 @@ Bunte Häuschen auf dem Windows-Desktop, in denen du Ordner, Dateien und Verknü
 
 ![Vorschau](obrazky/ukazka.png)
 
+## Download
+
+**[Domceky.exe herunterladen](https://github.com/gptmoje-oss/domceky/releases/latest/download/Domceky.exe)** für Windows 10 und 11. Es wird nichts installiert: Speichere die Datei, wo du willst, und starte sie.
+
+Die App ist nicht digital signiert, deshalb kann Windows beim ersten Start eine Warnung anzeigen. Wenn du ihr nicht vertrauen möchtest, baue sie wie unten beschrieben aus diesem Code.
+
 ## Was es kann
 
 - **Häuschen zeichnen,** indem du die Maus über eine freie Stelle des Desktops ziehst, und ihm Namen, Farbe und Form geben (Häuschen, Rechteck, Oval, Sechseck, Dreieck, Stern, Herz).
