@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Xml;
+
+namespace Domceky
+{
+    class Dom
+    {
+        public string Nazov, Priecinok, Tvar = "dom";
+        public Color Farba = Color.SteelBlue;
+        public Rectangle Miesto;
+        /// <summary>Nazov polozky -> odkial prisla, aby sa dala vratit.</summary>
+        public Dictionary<string, string> Povod = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public string Cesta { get { return Path.Combine(Store.Root, Priecinok); } }
+    }
+
+    class OdmietnuteException : Exception { public OdmietnuteException(string m) : base(m) { } }
+
+    /// <summary>Domceky na disku: kazdy je obycajny priecinok v %USERPROFILE%\Domceky, rozlozenie je v domceky.xml.</summary>
+    static class Store
+    {
+        public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Domceky");
+        public static readonly string Desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        static string Xml { get { return Path.Combine(Root, "domceky.xml"); } }
+        public static List<Dom> Domy = new List<Dom>();
+        public static bool KreslitNaPloche = true;
+
+        public static void Load()
+        {
+            Directory.CreateDirectory(Root);
+            if (!Read(Xml)) { if (File.Exists(Xml)) File.Copy(Xml, Xml + ".poskodene", true); Read(Xml + ".zaloha"); }
+            // Priecinok bez zaznamu (napr. po strate nastaveni) sa ukaze ako novy domcek, aby sa jeho obsah nestratil z oci.
+            int n = 0;
+            foreach (string d in Directory.GetDirectories(Root))
+            {
+                string name = Path.GetFileName(d);
+                if (name.StartsWith(".") || Domy.Any(x => Same(x.Priecinok, name))) continue;
+                Domy.Add(new Dom { Nazov = name, Priecinok = name, Miesto = new Rectangle(80 + 40 * n, 80 + 40 * n, 320, 280) }); n++;
+            }
+            foreach (Dom d in Domy) Directory.CreateDirectory(d.Cesta);
+        }
+
+        static bool Read(string file)
+        {
+            if (!File.Exists(file)) return false;
+            try
+            {
+                var x = new XmlDocument(); x.Load(file);
+                var list = new List<Dom>();
+                foreach (XmlElement e in x.DocumentElement.SelectNodes("dom"))
+                {
+                    var d = new Dom { Nazov = e.GetAttribute("nazov"), Priecinok = e.GetAttribute("priecinok"), Tvar = e.GetAttribute("tvar"), Farba = ColorTranslator.FromHtml(e.GetAttribute("farba")) };
+                    int[] r = e.GetAttribute("miesto").Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+                    d.Miesto = new Rectangle(r[0], r[1], r[2], r[3]);
+                    if (d.Priecinok != CleanName(d.Priecinok)) throw new InvalidDataException("priecinok");
+                    foreach (XmlElement p in e.SelectNodes("polozka")) d.Povod[p.GetAttribute("nazov")] = p.GetAttribute("povod");
+                    list.Add(d);
+                }
+                KreslitNaPloche = x.DocumentElement.GetAttribute("kreslit") != "0";
+                Domy = list; return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        public static void Save()
+        {
+            var x = new XmlDocument(); XmlElement root = x.CreateElement("domceky"); x.AppendChild(root);
+            root.SetAttribute("kreslit", KreslitNaPloche ? "1" : "0");
+            foreach (Dom d in Domy)
+            {
+                XmlElement e = x.CreateElement("dom"); root.AppendChild(e);
+                e.SetAttribute("nazov", d.Nazov); e.SetAttribute("priecinok", d.Priecinok); e.SetAttribute("tvar", d.Tvar); e.SetAttribute("farba", Hex(d.Farba));
+                e.SetAttribute("miesto", string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3}", d.Miesto.X, d.Miesto.Y, d.Miesto.Width, d.Miesto.Height));
+                foreach (var p in d.Povod) { XmlElement q = x.CreateElement("polozka"); q.SetAttribute("nazov", p.Key); q.SetAttribute("povod", p.Value); e.AppendChild(q); }
+            }
+            string tmp = Xml + ".tmp"; x.Save(tmp);
+            if (File.Exists(Xml)) File.Replace(tmp, Xml, Xml + ".zaloha"); else File.Move(tmp, Xml);
+        }
+
+        public static string Hex(Color c) { return string.Format("#{0:X2}{1:X2}{2:X2}", c.R, c.G, c.B); }
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+        static string Norm(string p) { return Path.GetFullPath(p).TrimEnd('\\', '/'); }
+        static bool Within(string child, string parent) { return Same(child, parent) || child.StartsWith(parent + "\\", StringComparison.OrdinalIgnoreCase); }
+
+        public static string CleanName(string s)
+        {
+            string r = new string(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim().Trim('.').Trim();
+            string stem = r.Split('.')[0].ToUpperInvariant();
+            bool reserved = new[] { "CON", "PRN", "AUX", "NUL" }.Contains(stem) || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3]));
+            return r.Length == 0 ? "Domček" : reserved ? "_" + r : r;
+        }
+
+        public static string Free(string dir, string name)
+        {
+            string full = Path.Combine(dir, name);
+            if (!Exists(full)) return full;
+            bool isDir = Directory.Exists(full);
+            string stem = isDir ? name : Path.GetFileNameWithoutExtension(name), ext = isDir ? "" : Path.GetExtension(name);
+            for (int i = 2; ; i++) { full = Path.Combine(dir, stem + " (" + i + ")" + ext); if (!Exists(full)) return full; }
+        }
+        public static bool Exists(string p) { return File.Exists(p) || Directory.Exists(p); }
+
+        static void Move(string from, string to)
+        {
+            if (Same(Path.GetPathRoot(from), Path.GetPathRoot(to)))
+            {
+                if (Directory.Exists(from)) Directory.Move(from, to); else File.Move(from, to);
+            }
+            else
+            {
+                var op = new Native.SHFILEOPSTRUCT { func = 1, from = from + "\0", to = to + "\0", flags = 0x10 | 0x200 }; // FO_MOVE, bez potvrdzovania
+                if (Native.SHFileOperation(ref op) != 0 || op.aborted) throw new IOException("Presun sa nedokončil: " + from);
+            }
+            Native.SHChangeNotify(Directory.Exists(to) ? 0x10 : 0x4, 5, from, IntPtr.Zero); // RMDIR / DELETE: Prieskumnik hned prekresli
+            Native.SHChangeNotify(Directory.Exists(to) ? 0x8 : 0x2, 5, to, IntPtr.Zero);    // MKDIR / CREATE
+        }
+
+        /// <summary>Priecinky, na ktorych stoji Windows alebo profil pouzivatela, sa nepresuvaju.</summary>
+        public static void CheckMovable(string path)
+        {
+            string p = Norm(path), name = Path.GetFileName(p);
+            if (name.Length == 0 || p.Length <= 3) throw new OdmietnuteException("Celý disk sa do domčeka uložiť nedá.");
+            if (Within(Root, p) || Same(Path.GetDirectoryName(p), Root)) throw new OdmietnuteException("Domček sa nedá vložiť do domčeka.");
+            foreach (Environment.SpecialFolder f in Enum.GetValues(typeof(Environment.SpecialFolder)))
+            {
+                string s = Environment.GetFolderPath(f);
+                if (s.Length > 3 && Within(Norm(s), p)) throw new OdmietnuteException("„" + name + "“ je systémový priečinok Windows, preto ho nepresúvam. Vlož radšej priečinky, ktoré sú v ňom.");
+            }
+            foreach (var f in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
+            {
+                string s = Environment.GetFolderPath(f);
+                if (s.Length > 3 && Within(p, Norm(s))) throw new OdmietnuteException("„" + name + "“ patrí programom alebo Windows, preto ho nepresúvam.");
+            }
+            string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            if (Same(p, downloads) || Same(p, Path.Combine(Path.GetDirectoryName(downloads), "OneDrive"))) throw new OdmietnuteException("„" + name + "“ je systémový priečinok Windows, preto ho nepresúvam.");
+        }
+
+        public static void Vloz(Dom d, string path)
+        {
+            path = Norm(path);
+            if (!Exists(path)) throw new OdmietnuteException("„" + Path.GetFileName(path) + "“ sa nenašiel.");
+            string parent = Path.GetDirectoryName(path);
+            if (Same(parent, d.Cesta)) return;
+            CheckMovable(path);
+            string origin = path; Dom from = Domy.FirstOrDefault(x => Same(x.Cesta, parent));
+            string name = Path.GetFileName(path);
+            if (from != null && !from.Povod.TryGetValue(name, out origin)) origin = Path.Combine(Desktop, name);
+            string to = Free(d.Cesta, name);
+            Move(path, to);
+            if (from != null) from.Povod.Remove(name);
+            d.Povod[Path.GetFileName(to)] = origin;
+            Save();
+            if (Directory.Exists(to)) Farbenie.Zafarbi(to, d.Farba);
+        }
+
+        public static void Vrat(Dom d, string name)
+        {
+            string from = Path.Combine(d.Cesta, name), origin;
+            if (!d.Povod.TryGetValue(name, out origin) || !Directory.Exists(Path.GetDirectoryName(origin))) origin = Path.Combine(Desktop, name);
+            string to = Free(Path.GetDirectoryName(origin), Path.GetFileName(origin));
+            Move(from, to);
+            d.Povod.Remove(name); Save();
+            if (Directory.Exists(to)) Farbenie.Odfarbi(to);
+        }
+
+        public static string[] Polozky(Dom d)
+        {
+            if (!Directory.Exists(d.Cesta)) return new string[0];
+            return Directory.GetFileSystemEntries(d.Cesta)
+                .Where(p => { try { return (File.GetAttributes(p) & (FileAttributes.Hidden | FileAttributes.System)) == 0; } catch (IOException) { return false; } })
+                .OrderBy(p => Directory.Exists(p) ? 0 : 1).ThenBy(p => Path.GetFileName(p), StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+
+        public static Dom Novy(string nazov, Color farba, string tvar, Rectangle r)
+        {
+            string path = Free(Root, CleanName(nazov)); Directory.CreateDirectory(path);
+            var d = new Dom { Nazov = nazov, Priecinok = Path.GetFileName(path), Farba = farba, Tvar = tvar, Miesto = r };
+            Domy.Add(d); Save(); return d;
+        }
+
+        public static void Uprav(Dom d, string nazov, Color farba, string tvar)
+        {
+            string clean = CleanName(nazov);
+            if (nazov != d.Nazov && !Same(clean, d.Priecinok))
+            {
+                string to = Free(Root, clean);
+                Directory.Move(d.Cesta, to); d.Priecinok = Path.GetFileName(to);
+            }
+            d.Nazov = nazov; d.Farba = farba; d.Tvar = tvar; Save();
+        }
+
+        /// <summary>Vrati obsah a zrusi domcek. Priecinok sa maze len prazdny.</summary>
+        public static void Zrus(Dom d)
+        {
+            foreach (string p in Polozky(d)) Vrat(d, Path.GetFileName(p));
+            Domy.Remove(d); Save();
+            if (Directory.Exists(d.Cesta) && !Directory.EnumerateFileSystemEntries(d.Cesta).Any()) Directory.Delete(d.Cesta);
+        }
+    }
+}

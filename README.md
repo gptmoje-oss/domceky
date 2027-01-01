@@ -1,0 +1,26 @@
+# Domčeky
+
+Farebné domčeky na ploche Windows, do ktorých si odkladáš priečinky, súbory a odkazy.
+
+![Ukážka](obrazky/ukazka.png)
+
+## Čo to vie
+
+- **Nakresliť domček** potiahnutím myši po prázdnej ploche a dať mu meno, farbu a tvar (domček, obdĺžnik, ovál, šesťuholník).
+- **Prefarbiť priečinky** na farbu domčeka. Farbu vidno aj v Prieskumníkovi.
+- **Presunúť veľa vecí naraz**: označ ikony na ploche a z ponuky vyber existujúci alebo nový domček.
+- **Vrátiť všetko späť**: pri vytiahnutí na plochu alebo zrušení domčeka dostanú priečinky pôvodný vzhľad. Zrušenie nič nevymaže.
+
+![Hromadné presunutie](obrazky/hromadne.png)
+
+## Ako to funguje
+
+Obsah domčeka sa naozaj presunie do `%USERPROFILE%\Domceky\<meno domčeka>`, takže sa zmení jeho cesta. Nevkladaj priečinky, na ktoré sa odkazuje iný program. Priečinky Windows (Dokumenty, Obrázky, Program Files…) appka presunúť odmietne.
+
+Farba priečinka je ikona zapísaná v jeho `desktop.ini`. Pôvodné nastavenie sa odloží a pri vrátení obnoví.
+
+## Zostavenie
+
+Treba Windows 10 alebo 11 s .NET Framework 4.8. Nič sa neinštaluje: spusti `zostav.cmd` a vznikne `Domceky.exe`.
+
+V Linuxe zostaví appku `build.sh` (Mono `mcs`) proti referenčným knižniciam .NET Framework 4.8. Testy ukladania a farbenia sú v `test/Testy.cs`. Pri behu vytvárajú a mažú skúšobné priečinky na ploche, preto ich spúšťaj len v skúšobnom prostredí.

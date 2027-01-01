@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace Domceky
+{
+    /// <summary>Farba skutocneho priecinka cez desktop.ini. Povodny vzhlad sa odlozi do sekcie [Domcek] a pri vyradeni sa obnovi.</summary>
+    static class Farbenie
+    {
+        const string Shell = ".ShellClassInfo", Nase = "Domcek";
+        static string IkonyDir { get { return Path.Combine(Store.Root, ".ikony"); } }
+
+        public static string FarbaPriecinka(string dir) { return Native.IniGet(Path.Combine(dir, "desktop.ini"), Nase, "Farba"); }
+
+        public static void Zafarbi(string dir, Color c)
+        {
+            string ini = Path.Combine(dir, "desktop.ini"), hex = Store.Hex(c);
+            string ico = Ikona(c);
+            if (FarbaPriecinka(dir) == hex) return;
+            bool existed = File.Exists(ini);
+            if (existed) File.SetAttributes(ini, FileAttributes.Normal);
+            else File.WriteAllText(ini, "[" + Shell + "]\r\n", Encoding.Unicode);
+            if (FarbaPriecinka(dir) == "")
+            {
+                foreach (string k in new[] { "IconResource", "IconFile", "IconIndex" }) { string v = Native.IniGet(ini, Shell, k); if (v != "") Set(ini, Nase, k, v); }
+                Set(ini, Nase, "Vytvorene", existed ? "0" : "1");
+                Set(ini, Nase, "IbaNaCitanie", (File.GetAttributes(dir) & FileAttributes.ReadOnly) != 0 ? "1" : "0");
+            }
+            Set(ini, Nase, "Farba", hex);
+            Set(ini, Shell, "IconFile", null); Set(ini, Shell, "IconIndex", null);
+            Set(ini, Shell, "IconResource", @"%USERPROFILE%\Domceky\.ikony\" + Path.GetFileName(ico) + ",0");
+            Flush(ini);
+            File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive);
+            File.SetAttributes(dir, File.GetAttributes(dir) | FileAttributes.ReadOnly); // bez tohto Prieskumnik desktop.ini ignoruje
+            Native.SHChangeNotify(0x2000, 5, dir, IntPtr.Zero);
+        }
+
+        public static void Odfarbi(string dir)
+        {
+            string ini = Path.Combine(dir, "desktop.ini");
+            if (FarbaPriecinka(dir) == "") return;
+            File.SetAttributes(ini, FileAttributes.Normal);
+            foreach (string k in new[] { "IconResource", "IconFile", "IconIndex" }) { string v = Native.IniGet(ini, Nase, k); Set(ini, Shell, k, v == "" ? null : v); }
+            bool created = Native.IniGet(ini, Nase, "Vytvorene") == "1", ro = Native.IniGet(ini, Nase, "IbaNaCitanie") == "1";
+            Set(ini, Nase, null, null); Flush(ini);
+            if (created && File.ReadAllLines(ini).All(l => l.Trim() == "" || l.Trim() == "[" + Shell + "]")) File.Delete(ini);
+            else File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive);
+            if (!ro) File.SetAttributes(dir, File.GetAttributes(dir) & ~FileAttributes.ReadOnly);
+            Native.SHChangeNotify(0x2000, 5, dir, IntPtr.Zero);
+        }
+
+        static void Set(string ini, string s, string k, string v)
+        {
+            if (!Native.WritePrivateProfileString(s, k, v, ini) && v != null) throw new IOException("Farba sa nedala zapísať do " + ini);
+        }
+        static void Flush(string ini) { Native.WritePrivateProfileString(null, null, null, ini); }
+
+        // "bezny" je styl ikony; prioritne, pracovne a finalne priecinky dostanu neskor vlastny.
+        static string Ikona(Color c)
+        {
+            string file = Path.Combine(IkonyDir, "bezny_" + Store.Hex(c).Substring(1) + ".ico");
+            if (File.Exists(file)) return file;
+            Directory.CreateDirectory(IkonyDir); File.SetAttributes(IkonyDir, FileAttributes.Directory | FileAttributes.Hidden);
+            int[] sizes = { 16, 24, 32, 48, 64, 256 }; var png = new List<byte[]>();
+            foreach (int s in sizes)
+                using (var b = new Bitmap(s, s, PixelFormat.Format32bppArgb)) using (Graphics g = Graphics.FromImage(b)) using (var ms = new MemoryStream())
+                { KresliPriecinok(g, new RectangleF(0, 0, s, s), c); b.Save(ms, ImageFormat.Png); png.Add(ms.ToArray()); }
+            using (var w = new BinaryWriter(File.Create(file)))
+            {
+                w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
+                int off = 6 + 16 * sizes.Length;
+                for (int i = 0; i < sizes.Length; i++)
+                { byte s = (byte)(sizes[i] % 256); w.Write(s); w.Write(s); w.Write((short)0); w.Write((short)1); w.Write((short)32); w.Write(png[i].Length); w.Write(off); off += png[i].Length; }
+                foreach (byte[] p in png) w.Write(p);
+            }
+            return file;
+        }
+
+        public static void KresliPriecinok(Graphics g, RectangleF r, Color c)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float u = r.Width / 48f; GraphicsState st = g.Save(); g.TranslateTransform(r.X, r.Y); g.ScaleTransform(u, u);
+            using (var back = new GraphicsPath()) using (var front = Tvary.Zaoblene(new RectangleF(3, 15, 42, 26), 3.5f))
+            {
+                back.AddArc(3, 7, 6, 6, 180, 90); back.AddLine(18, 7, 22, 11); back.AddArc(39, 11, 6, 6, 270, 90); back.AddLine(45, 34, 3, 34); back.CloseFigure();
+                using (var b = new SolidBrush(Farby.Mix(c, Color.Black, .28f))) g.FillPath(b, back);
+                using (var b = new LinearGradientBrush(new RectangleF(0, 14, 48, 28), Farby.Mix(c, Color.White, .22f), c, 90f)) g.FillPath(b, front);
+                using (var p = new Pen(Farby.Mix(c, Color.Black, .35f), 1f)) g.DrawPath(p, front);
+            }
+            g.Restore(st);
+        }
+    }
+
+    static class Farby
+    {
+        public static readonly string[] Paleta = { "#E5484D", "#F2811D", "#F2C230", "#5BB04B", "#1FA595", "#2F80ED", "#6A5AE0", "#C04BC4", "#8A6246", "#64748B" };
+        public static Color Mix(Color a, Color b, float t) { return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t)); }
+        public static Color TextNa(Color c) { return c.R * .299 + c.G * .587 + c.B * .114 > 165 ? Color.FromArgb(30, 30, 34) : Color.White; }
+    }
+
+    /// <summary>Geometria a kreslenie domceka; rovnaky kod pouziva okno aj zivy nahlad pri kresleni.</summary>
+    static class Tvary
+    {
+        public static readonly string[] Vsetky = { "dom", "obdlznik", "oval", "sesthran" };
+        public static readonly string[] Nazvy = { "Domček", "Obdĺžnik", "Ovál", "Šesťuholník" };
+
+        public static GraphicsPath Zaoblene(RectangleF r, float a)
+        {
+            var p = new GraphicsPath(); float d = a * 2;
+            p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure(); return p;
+        }
+
+        static float Strecha(SizeF z, float s) { return Math.Max(30 * s, Math.Min(z.Height * .22f, 90 * s)); }
+
+        public static GraphicsPath Obrys(string tvar, SizeF z, float s)
+        {
+            float m = 2 * s, w = z.Width - m, h = z.Height - m; var p = new GraphicsPath();
+            switch (tvar)
+            {
+                case "oval": p.AddEllipse(m, m, w - m, h - m); return p;
+                case "sesthran": p.AddPolygon(new[] { new PointF(w * .18f, m), new PointF(w * .82f, m), new PointF(w, h / 2), new PointF(w * .82f, h), new PointF(w * .18f, h), new PointF(m, h / 2) }); return p;
+                case "obdlznik": p.Dispose(); return Zaoblene(new RectangleF(m, m, w - m, h - m), 10 * s);
+                default: float r = Strecha(z, s); p.AddPolygon(new[] { new PointF(z.Width / 2, m), new PointF(w, r), new PointF(w, h), new PointF(m, h), new PointF(m, r) }); return p;
+            }
+        }
+
+        /// <summary>Spodok farebnej hlavicky s nazvom.</summary>
+        public static float Hlava(string tvar, SizeF z, float s)
+        {
+            switch (tvar)
+            {
+                case "oval": return Math.Max(46 * s, z.Height * .24f);
+                case "sesthran": case "obdlznik": return 36 * s;
+                default: return Strecha(z, s) + 28 * s;
+            }
+        }
+
+        public static RectangleF Obsah(string tvar, SizeF z, float s)
+        {
+            float top = Hlava(tvar, z, s) + 6 * s, x = 10 * s, bottom = z.Height - 12 * s;
+            if (tvar == "oval") { x = z.Width * .15f; bottom = z.Height * .87f; }
+            if (tvar == "sesthran") x = z.Width * .18f; // sirka hornej a dolnej hrany, aby rohove polozky nepretiekli
+            return new RectangleF(x, top, Math.Max(1, z.Width - 2 * x), Math.Max(1, bottom - top));
+        }
+
+        /// <summary>Stred uchytky na zmenu velkosti, vzdy vnutri utvaru.</summary>
+        public static PointF Uchytka(string tvar, SizeF z, float s)
+        {
+            if (tvar == "oval") return new PointF(z.Width * .83f, z.Height * .83f);
+            if (tvar == "sesthran") return new PointF(z.Width * .80f, z.Height - 13 * s);
+            return new PointF(z.Width - 13 * s, z.Height - 13 * s);
+        }
+
+        public static void Kresli(Graphics g, string tvar, string nazov, Color c, SizeF z, float s, bool zvyrazni)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            float head = Hlava(tvar, z, s);
+            using (GraphicsPath p = Obrys(tvar, z, s))
+            {
+                using (var b = new SolidBrush(Color.FromArgb(zvyrazni ? 248 : 238, Farby.Mix(c, Color.White, zvyrazni ? .66f : .80f)))) g.FillPath(b, p);
+                // Hlavicka ako prienik oblasti, nie orez, aby mala vyhladene hrany.
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, z.Width, z.Height), c, c, 90f))
+                {
+                    float k = Math.Min(.999f, head / z.Height); Color off = Color.FromArgb(0, c);
+                    b.InterpolationColors = new ColorBlend { Colors = new[] { c, c, off, off }, Positions = new[] { 0f, k, Math.Min(.9995f, k + .0004f), 1f } };
+                    g.FillPath(b, p);
+                }
+                using (var pen = new Pen(Farby.Mix(c, Color.Black, .25f), (zvyrazni ? 3.5f : 2f) * s) { LineJoin = LineJoin.Round }) g.DrawPath(pen, p);
+            }
+            float pad = tvar == "oval" ? z.Width * .2f : tvar == "sesthran" ? z.Width * .17f : 12 * s;
+            using (var f = new Font("Segoe UI", 15 * s, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(Farby.TextNa(c)))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                g.DrawString(nazov, f, b, new RectangleF(pad, head - 30 * s, z.Width - 2 * pad, 26 * s), sf);
+        }
+    }
+}
