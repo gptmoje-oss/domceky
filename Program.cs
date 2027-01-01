@@ -296,7 +296,7 @@ namespace Domceky
 
         public void Zrus(DomOkno o)
         {
-            int n = Store.Polozky(o.Dom).Length;
+            int n = Store.Obsah(o.Dom).Length;
             string t = Jazyk.T("Zrušiť domček „{0}“?", o.Dom.Nazov) + (n > 0 ? "\n\n" + Jazyk.T("Nič sa nevymaže. Obsah ({0}) sa vráti tam, kde bol, a priečinky dostanú pôvodný vzhľad.", n) : "");
             if (MessageBox.Show(t, "Domčeky", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             o.Nesleduj(); Skus(delegate { Store.Zrus(o.Dom); });
