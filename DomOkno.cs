@@ -42,7 +42,7 @@ namespace Domceky
         string[] polozky = new string[0];
         readonly Dictionary<string, string> druhy = new Dictionary<string, string>();
         Rectangle miesto; float s = 1;
-        Akcia akcia; Point start; Rectangle startMiesto;
+        Akcia akcia; Point start, smer; Rectangle startMiesto;
         readonly HashSet<string> vybrane = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         RectangleF ramik;
         Dictionary<string, Point> bunky = new Dictionary<string, Point>();
@@ -126,7 +126,9 @@ namespace Domceky
             for (int i = 0; i < polozky.Length; i++) if (Miesto(i).Contains(p)) return i;
             return -1;
         }
-        bool NaUchytke(Point p) { PointF u = Tvary.Uchytka(Dom.Tvar, miesto.Size, s); return Math.Abs(p.X - u.X) < 13 * s && Math.Abs(p.Y - u.Y) < 13 * s; }
+        // Okraj ma prednost pred ikonami: v malom domceku lezia aj pod uchytkou a inak by sa uz nedal zvacsit.
+        Point Okraj(Point p) { return Tvary.Okraj(Dom.Tvar, miesto.Size, s, p); }
+        static Cursor Kurzor(Point o) { return o.X == 0 ? Cursors.SizeNS : o.Y == 0 ? Cursors.SizeWE : o.X == o.Y ? Cursors.SizeNWSE : Cursors.SizeNESW; }
 
         public void Prekresli()
         {
@@ -176,6 +178,7 @@ namespace Domceky
             if (nadDomom)
             {
                 PointF u = Tvary.Uchytka(Dom.Tvar, miesto.Size, s);
+                using (var b = new SolidBrush(Color.FromArgb(215, Farby.Mix(Dom.Farba, Color.White, .8f)))) g.FillEllipse(b, u.X - 10 * s, u.Y - 10 * s, 20 * s, 20 * s);
                 using (var p = new Pen(Farby.Mix(Dom.Farba, Color.Black, .25f), 2 * s) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 { g.DrawLine(p, u.X - 6 * s, u.Y + 6 * s, u.X + 6 * s, u.Y - 6 * s); g.DrawLine(p, u.X, u.Y + 6 * s, u.X + 6 * s, u.Y); }
             }
@@ -188,8 +191,8 @@ namespace Domceky
         {
             start = Cursor.Position; startMiesto = miesto;
             if (e.Button != MouseButtons.Left) return;
-            hover = PolozkaNa(e.Location);
-            akcia = hover >= 0 ? Akcia.Polozka : NaUchytke(e.Location) ? Akcia.Velkost : e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Akcia.Posun : Akcia.Vyber;
+            smer = Okraj(e.Location); hover = smer.IsEmpty ? PolozkaNa(e.Location) : -1;
+            akcia = !smer.IsEmpty ? Akcia.Velkost : hover >= 0 ? Akcia.Polozka : e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Akcia.Posun : Akcia.Vyber;
             bool ctrl = Native.Ctrl;
             if (akcia == Akcia.Vyber) { if (!ctrl) vybrane.Clear(); ramik = RectangleF.Empty; }
             if (akcia == Akcia.Polozka)
@@ -205,7 +208,7 @@ namespace Domceky
         {
             Point c = Cursor.Position; int dx = c.X - start.X, dy = c.Y - start.Y;
             if (akcia == Akcia.Posun) { miesto = new Rectangle(startMiesto.X + dx, startMiesto.Y + dy, startMiesto.Width, startMiesto.Height); Prekresli(); return; }
-            if (akcia == Akcia.Velkost) { miesto = new Rectangle(startMiesto.Location, new Size(Math.Max(Min(s).Width, startMiesto.Width + dx), Math.Max(Min(s).Height, startMiesto.Height + dy))); Prekresli(); return; }
+            if (akcia == Akcia.Velkost) { miesto = Tvary.Zmen(startMiesto, smer, dx, dy, Min(s)); Prekresli(); return; }
             if (akcia == Akcia.Vyber)
             {
                 Point z = new Point(start.X - miesto.X, start.Y - miesto.Y); ramik = Kreslenie.Obdlznik(z, e.Location);
@@ -218,8 +221,8 @@ namespace Domceky
                 if (Math.Abs(dx) < SystemInformation.DragSize.Width && Math.Abs(dy) < SystemInformation.DragSize.Height || hover < 0) return;
                 akcia = Akcia.Nic; uchopena = Path.GetFileName(polozky[hover]); VytiahniVon(vybrane.ToArray()); return;
             }
-            int h = PolozkaNa(e.Location);
-            Cursor = h < 0 && NaUchytke(e.Location) ? Cursors.SizeNWSE : h < 0 && e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Cursors.SizeAll : Cursors.Default;
+            Point okraj = Okraj(e.Location); int h = okraj.IsEmpty ? PolozkaNa(e.Location) : -1;
+            Cursor = !okraj.IsEmpty ? Kurzor(okraj) : h < 0 && e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Cursors.SizeAll : Cursors.Default;
             if (h != hover || !nadDomom) { hover = h; nadDomom = true; Prekresli(); }
         }
 

@@ -175,6 +175,25 @@ namespace Domceky
             return new RectangleF(x, top, Math.Max(1, z.Width - 2 * x), Math.Max(1, bottom - top));
         }
 
+        /// <summary>Ktorym smerom sa v bode p meni velkost (-1/0/1 v kazdej osi); prazdny bod znamena, ze tu nie. Chyta sa cely obrys aj uchytka.</summary>
+        public static Point Okraj(string tvar, SizeF z, float s, PointF p)
+        {
+            PointF u = Uchytka(tvar, z, s);
+            if (Math.Abs(p.X - u.X) < 11 * s && Math.Abs(p.Y - u.Y) < 11 * s) return new Point(1, 1);
+            using (GraphicsPath o = Obrys(tvar, z, s)) using (var pen = new Pen(Color.Black, 13 * s)) if (!o.IsOutlineVisible(p, pen)) return Point.Empty;
+            float x = p.X / z.Width * 2 - 1, y = p.Y / z.Height * 2 - 1, prah = tvar == "oval" ? .38f : .85f;
+            var r = new Point(Math.Abs(x) > prah ? Math.Sign(x) : 0, Math.Abs(y) > prah ? Math.Sign(y) : 0);
+            if (r.IsEmpty) r = Math.Abs(x) > Math.Abs(y) ? new Point(Math.Sign(x), 0) : new Point(0, Math.Sign(y)); // sikme hrany
+            return r;
+        }
+
+        /// <summary>Nova velkost; protilahla strana stoji na mieste aj pri najmensom rozmere.</summary>
+        public static Rectangle Zmen(Rectangle r, Point smer, int dx, int dy, Size min)
+        {
+            int w = Math.Max(min.Width, r.Width + smer.X * dx), h = Math.Max(min.Height, r.Height + smer.Y * dy);
+            return new Rectangle(smer.X < 0 ? r.Right - w : r.X, smer.Y < 0 ? r.Bottom - h : r.Y, w, h);
+        }
+
         /// <summary>Stred uchytky na zmenu velkosti, vzdy vnutri utvaru.</summary>
         public static PointF Uchytka(string tvar, SizeF z, float s)
         {

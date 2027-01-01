@@ -33,6 +33,12 @@ namespace Domceky {
     string s1 = Path.Combine(D, "a.b.txt"); File.WriteAllText(s1, "s"); Store.Vloz(foto, s1); T("subor", File.Exists(Path.Combine(foto.Cesta, "a.b.txt")));
     string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), prof = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     T("odmietne Dokumenty, profil, disk, Windows, domcek", Odmietne(foto, docs) && Odmietne(foto, prof) && Odmietne(foto, "C:\\") && Odmietne(foto, "C:\\windows\\system32") && Odmietne(foto, hud.Cesta) && Odmietne(foto, Store.Root) && Odmietne(foto, prof + "\\Downloads"));
+    bool chyta = true, mimo = true;
+    foreach (string t in Tvary.Vsetky) foreach (var z in new[] { new SizeF(170, 170), new SizeF(260, 190), new SizeF(600, 400) }) {
+      PointF u = Tvary.Uchytka(t, z, 1); chyta &= Tvary.Okraj(t, z, 1, u) == new Point(1, 1) && Tvary.Okraj(t, z, 1, new PointF(4, z.Height / 2)).X == -1 && Tvary.Okraj(t, z, 1, new PointF(z.Width - 5, z.Height / 2)).X == 1 && Tvary.Okraj(t, z, 1, new PointF(z.Width / 2, z.Height - 4)).Y == 1;
+      mimo &= Tvary.Okraj(t, z, 1, new PointF(z.Width / 2, z.Height / 2)).IsEmpty && Tvary.Okraj(t, z, 1, new PointF(z.Width / 2, Tvary.Hlava(t, z, 1) - 12)).IsEmpty; }
+    T("velkost sa da chytit vo vsetkych tvaroch a rozmeroch", chyta); T("stred a hlavicka ostavaju volne", mimo);
+    T("tahanie vlavo drzi pravu stranu", Tvary.Zmen(new Rectangle(100, 100, 300, 300), new Point(-1, 0), 500, 0, new Size(170, 170)) == new Rectangle(230, 100, 170, 300));
     var U = new System.Collections.Generic.Dictionary<string, Point>(StringComparer.OrdinalIgnoreCase);
     var R = Rozlozenie.Vypocitaj(new[] { "a", "b", "c", "d" }, U, 3); T("bez ulozenych policok ide podla poradia", R["a"] == new Point(0, 0) && R["d"] == new Point(0, 1));
     R = Rozlozenie.Presun(R, new[] { "a" }, "a", new Point(2, 2), 3); T("na prazdne policko, ostatne stoja", R["a"] == new Point(2, 2) && R["b"] == new Point(1, 0));
