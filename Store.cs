@@ -30,6 +30,8 @@ namespace Domceky
         static string Xml { get { return Path.Combine(Root, "domceky.xml"); } }
         public static List<Dom> Domy = new List<Dom>();
         public static bool KreslitNaPloche = true;
+        /// <summary>Uz sme sa spytali, ci sa maju Domceky spustat s Windows.</summary>
+        public static bool SpustanieSpytane;
         /// <summary>0 plne, 1 polopriesvitne, 2 sklo. Plati pre vsetky domceky.</summary>
         public static int Priehladnost;
 
@@ -66,7 +68,7 @@ namespace Domceky
                     if (!Tvary.Platny(d.Tvar)) d.Tvar = "dom";
                     list.Add(d);
                 }
-                KreslitNaPloche = x.DocumentElement.GetAttribute("kreslit") != "0";
+                KreslitNaPloche = x.DocumentElement.GetAttribute("kreslit") != "0"; SpustanieSpytane = x.DocumentElement.GetAttribute("spustanieSpytane") == "1";
                 int pr; Priehladnost = int.TryParse(x.DocumentElement.GetAttribute("priehladnost"), out pr) ? Math.Max(0, Math.Min(2, pr)) : 0;
                 Domy = list; return true;
             }
@@ -76,7 +78,7 @@ namespace Domceky
         public static void Save()
         {
             var x = new XmlDocument(); XmlElement root = x.CreateElement("domceky"); x.AppendChild(root);
-            root.SetAttribute("kreslit", KreslitNaPloche ? "1" : "0"); root.SetAttribute("priehladnost", Priehladnost.ToString(CultureInfo.InvariantCulture));
+            root.SetAttribute("kreslit", KreslitNaPloche ? "1" : "0"); if (SpustanieSpytane) root.SetAttribute("spustanieSpytane", "1"); root.SetAttribute("priehladnost", Priehladnost.ToString(CultureInfo.InvariantCulture));
             foreach (Dom d in Domy)
             {
                 XmlElement e = x.CreateElement("dom"); root.AppendChild(e);

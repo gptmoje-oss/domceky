@@ -27,6 +27,8 @@ Farebné domčeky na ploche Windows, do ktorých si odkladáš priečinky, súbo
 
 Obsah domčeka sa naozaj presunie do `%USERPROFILE%\Domceky\<meno domčeka>`, takže sa zmení jeho cesta. Nevkladaj priečinky, na ktoré sa odkazuje iný program. Priečinky Windows (Dokumenty, Obrázky, Program Files…) appka presunúť odmietne.
 
+Domčeky kreslí na plochu bežiaca appka. Pri prvom domčeku sa spýta, či sa má spúšťať s Windows. Bez toho domčeky po reštarte neuvidíš, kým ju nespustíš, ale ich obsah ostáva na mieste.
+
 Farba priečinka je ikona zapísaná v jeho `desktop.ini`. Pôvodné nastavenie sa odloží a pri vrátení obnoví.
 
 ## Zostavenie

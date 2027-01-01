@@ -50,6 +50,22 @@ namespace Domceky
             plocha.Created += delegate { SkontrolujPlochu(); }; plocha.EnableRaisingEvents = true;
             SystemEvents.DisplaySettingsChanged += DisplejSaZmenil;
             SkontrolujPlochu();
+            if (Store.Domy.Count > 0) BeginInvoke((Action)SpytajSaNaSpustanie);
+        }
+
+        static bool SpustatSWindows
+        {
+            get { using (RegistryKey r = Registry.CurrentUser.OpenSubKey(RunKey)) return r != null && r.GetValue("Domceky") != null; }
+            set { using (RegistryKey r = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) r.SetValue("Domceky", "\"" + Application.ExecutablePath + "\""); else r.DeleteValue("Domceky", false); }
+        }
+
+        /// <summary>Bez spustania s Windows domceky po restarte zmiznu z plochy a vyzera to ako strata dat. Preto sa na to raz spytame.</summary>
+        void SpytajSaNaSpustanie()
+        {
+            if (Store.SpustanieSpytane || Store.Domy.Count == 0) return;
+            if (SpustatSWindows) { Store.SpustanieSpytane = true; Store.Save(); return; }
+            DialogResult d = MessageBox.Show("Majú sa Domčeky spúšťať spolu s Windows?\n\nAk nie, po reštarte domčeky na ploche neuvidíš, kým appku nespustíš. Ich obsah ostáva v priečinku " + Store.Root + ".\n\nZmeniť to môžeš v ponuke pri hodinách.", "Domčeky", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            Skus(delegate { if (d == DialogResult.Yes) SpustatSWindows = true; }); Store.SpustanieSpytane = true; Store.Save();
         }
 
         protected override void SetVisibleCore(bool v) { base.SetVisibleCore(false); }
@@ -63,8 +79,8 @@ namespace Domceky
             k.Click += delegate { Store.KreslitNaPloche = k.Checked; Store.Save(); }; m.Items.Add(k);
             m.Items.Add(PonukaPriehladnosti());
             var a = new ToolStripMenuItem("Spúšťať s Windows") { CheckOnClick = true };
-            a.Click += delegate { using (RegistryKey r = Registry.CurrentUser.CreateSubKey(RunKey)) if (a.Checked) r.SetValue("Domceky", "\"" + Application.ExecutablePath + "\""); else r.DeleteValue("Domceky", false); };
-            m.Opening += delegate { using (RegistryKey r = Registry.CurrentUser.OpenSubKey(RunKey)) a.Checked = r != null && r.GetValue("Domceky") != null; };
+            a.Click += delegate { Skus(delegate { SpustatSWindows = a.Checked; }); Store.SpustanieSpytane = true; Store.Save(); };
+            m.Opening += delegate { a.Checked = SpustatSWindows; };
             m.Items.Add(a);
             m.Items.Add("Otvoriť priečinok s domčekmi", null, delegate { Process.Start(new ProcessStartInfo(Store.Root) { UseShellExecute = true }); });
             m.Items.Add(new ToolStripSeparator());
@@ -158,6 +174,7 @@ namespace Domceky
             {
                 Dom d = Store.Novy(p.Nazov, p.Farba, p.Tvar, p.Miesto); poslednaFarba = p.Farba; if (Tvary.Pravidelny(p.Tvar)) poslednyTvar = p.Tvar; Pridaj(d);
                 if (obsah != null) Vloz(okna[okna.Count - 1], obsah);
+                BeginInvoke((Action)SpytajSaNaSpustanie);
             });
         }
 
