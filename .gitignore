@@ -1,3 +1,4 @@
 out/
 Domceky.exe
 *.tmp
+!stiahnut/Domceky.exe

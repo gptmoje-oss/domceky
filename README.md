@@ -8,7 +8,7 @@ Farebné domčeky na ploche Windows, do ktorých si odkladáš priečinky, súbo
 
 ## Stiahnutie
 
-**[Stiahnuť Domceky.exe](https://github.com/gptmoje-oss/domceky/releases/latest/download/Domceky.exe)** pre Windows 10 a 11. Nič sa neinštaluje, súbor ulož, kam chceš, a spusti ho.
+**[Stiahnuť Domceky.exe](https://github.com/gptmoje-oss/domceky/raw/main/stiahnut/Domceky.exe)** pre Windows 10 a 11. Nič sa neinštaluje, súbor ulož, kam chceš, a spusti ho.
 
 Appka nie je digitálne podpísaná, preto Windows pri prvom spustení môže zobraziť upozornenie. Ak jej nechceš veriť, zostav si ju z tohto kódu podľa návodu nižšie.
 

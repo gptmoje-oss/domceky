@@ -8,7 +8,7 @@ Bunte Häuschen auf dem Windows-Desktop, in denen du Ordner, Dateien und Verknü
 
 ## Download
 
-**[Domceky.exe herunterladen](https://github.com/gptmoje-oss/domceky/releases/latest/download/Domceky.exe)** für Windows 10 und 11. Es wird nichts installiert: Speichere die Datei, wo du willst, und starte sie.
+**[Domceky.exe herunterladen](https://github.com/gptmoje-oss/domceky/raw/main/stiahnut/Domceky.exe)** für Windows 10 und 11. Es wird nichts installiert: Speichere die Datei, wo du willst, und starte sie.
 
 Die App ist nicht digital signiert, deshalb kann Windows beim ersten Start eine Warnung anzeigen. Wenn du ihr nicht vertrauen möchtest, baue sie wie unten beschrieben aus diesem Code.
 

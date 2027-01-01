@@ -8,7 +8,7 @@ Colorful houses on your Windows desktop where you keep your folders, files and s
 
 ## Download
 
-**[Download Domceky.exe](https://github.com/gptmoje-oss/domceky/releases/latest/download/Domceky.exe)** for Windows 10 and 11. There is no installer: save the file wherever you like and run it.
+**[Download Domceky.exe](https://github.com/gptmoje-oss/domceky/raw/main/stiahnut/Domceky.exe)** for Windows 10 and 11. There is no installer: save the file wherever you like and run it.
 
 The app is not digitally signed, so Windows may show a warning the first time. If you would rather not trust it, build it from this code as described below.
 
