@@ -51,3 +51,7 @@ Všechny texty jsou v `Jazyk.cs`. Nový jazyk přidáš jako další sloupec tab
 Je potřeba Windows 10 nebo 11 s .NET Framework 4.8. Nic se neinstaluje: spusť `zostav.cmd` a vznikne `Domceky.exe`.
 
 V Linuxu sestaví aplikaci `build.sh` (Mono `mcs`) proti referenčním knihovnám .NET Framework 4.8. Testy jsou v `test/Testy.cs`. Při běhu vytvářejí a mažou zkušební složky na ploše, proto je spouštěj jen ve zkušebním prostředí.
+
+## Licence
+
+[MIT](LICENSE)

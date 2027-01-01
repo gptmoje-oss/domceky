@@ -51,3 +51,7 @@ Alle Texte stehen in `Jazyk.cs`. Füge der Tabelle eine Spalte hinzu und ergänz
 Du brauchst Windows 10 oder 11 mit .NET Framework 4.8. Es wird nichts installiert: Starte `zostav.cmd`, dann entsteht `Domceky.exe`.
 
 Unter Linux baut `build.sh` die App (Mono `mcs`) gegen die Referenzbibliotheken von .NET Framework 4.8. Die Tests liegen in `test/Testy.cs`. Sie legen Probeordner auf dem Desktop an und löschen sie wieder, führe sie deshalb nur in einer Testumgebung aus.
+
+## Lizenz
+
+[MIT](LICENSE)

@@ -51,3 +51,7 @@ All texts are in `Jazyk.cs`. Add a column to the table and the code and name of 
 You need Windows 10 or 11 with .NET Framework 4.8. Nothing is installed: run `zostav.cmd` to get `Domceky.exe`.
 
 On Linux, `build.sh` builds the app (Mono `mcs`) against the .NET Framework 4.8 reference assemblies. The tests are in `test/Testy.cs`. They create and delete sample folders on the desktop, so run them only in a test environment.
+
+## License
+
+[MIT](LICENSE)
