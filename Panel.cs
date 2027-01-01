@@ -10,8 +10,10 @@ namespace Domceky
     class PanelDomceka : Form
     {
         public string Nazov { get { return meno.Text.Trim(); } }
+        /// <summary>Panel je schovany, lebo sa prave kresli vlastny tvar.</summary>
+        public bool Kresli; public Rectangle Miesto;
         public Color Farba; public string Tvar;
-        public event Action Zmena;
+        public event Action Zmena, KreslitVlastny;
         readonly TextBox meno = new TextBox(); readonly Button ok = new Button();
         readonly float s; readonly bool novy;
 
@@ -20,7 +22,7 @@ namespace Domceky
             s = scale; Farba = farba; Tvar = tvar; this.novy = novy;
             Text = nadpis; AutoScaleMode = AutoScaleMode.None; Font = new Font("Segoe UI", 13 * s, GraphicsUnit.Pixel);
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; KeyPreview = true;
-            BackColor = Color.White; ClientSize = Z(316, 292);
+            BackColor = Color.White; ClientSize = Z(316, 344);
 
             Popis("Názov", 12); meno.SetBounds(I(16), I(34), I(284), I(26)); meno.MaxLength = 60; meno.Text = nazov; Controls.Add(meno);
             Popis("Farba", 70);
@@ -34,9 +36,10 @@ namespace Domceky
             var ina = Dlazdica(16 + 4 * 48, 128, 90, 30); ina.Text = "Iná…";
             ina.Click += delegate { using (var d = new ColorDialog { Color = Farba, FullOpen = true }) if (d.ShowDialog(this) == DialogResult.OK) { Farba = Color.FromArgb(255, d.Color); Zmenene(); } };
             Popis("Tvar", 166);
+            var bubliny = new ToolTip();
             for (int i = 0; i < Tvary.Vsetky.Length; i++)
             {
-                string t = Tvary.Vsetky[i]; var b = Dlazdica(16 + i * 72, 188, 66, 46); b.AccessibleName = Tvary.Nazvy[i];
+                string t = Tvary.Vsetky[i]; var b = Dlazdica(16 + i % 4 * 72, 188 + i / 4 * 52, 66, 46); b.AccessibleName = Tvary.Nazvy[i]; bubliny.SetToolTip(b, Tvary.Nazvy[i]);
                 b.Paint += (o, e) =>
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -48,8 +51,18 @@ namespace Domceky
                 };
                 b.Click += delegate { Tvar = t; Zmenene(); };
             }
-            var zrus = new Button { Text = "Zrušiť", DialogResult = DialogResult.Cancel }; zrus.SetBounds(I(108), I(250), I(90), I(30)); Controls.Add(zrus);
-            ok.Text = tlacidlo; ok.SetBounds(I(206), I(250), I(94), I(30)); Controls.Add(ok);
+            var vl = Dlazdica(16 + 3 * 72, 240, 66, 46); vl.AccessibleName = "Vlastný tvar"; bubliny.SetToolTip(vl, "Nakresliť vlastný tvar");
+            vl.Paint += (o, e) =>
+            {
+                Graphics g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; bool moj = VolnyTvar.Body(Tvar) != null; g.TranslateTransform((vl.Width - 38 * s) / 2, (vl.Height - 30 * s) / 2);
+                if (moj) using (GraphicsPath p = Tvary.Obrys(Tvar, new SizeF(38 * s, 30 * s), s * .6f)) using (var br = new SolidBrush(Farba)) { g.FillPath(br, p); return; }
+                // Ceruzka a kusok ciary.
+                using (var p = new Pen(Color.FromArgb(150, 157, 168), 2.2f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawCurve(p, new[] { new PointF(3 * s, 25 * s), new PointF(9 * s, 20 * s), new PointF(14 * s, 27 * s), new PointF(20 * s, 24 * s) });
+                using (var br = new SolidBrush(Color.FromArgb(90, 97, 110))) { g.FillPolygon(br, new[] { new PointF(20 * s, 24 * s), new PointF(21.5f * s, 17.5f * s), new PointF(26.5f * s, 22.5f * s) }); g.FillPolygon(br, new[] { new PointF(22.8f * s, 16.2f * s), new PointF(33 * s, 6 * s), new PointF(38 * s, 11 * s), new PointF(27.8f * s, 21.2f * s) }); }
+            };
+            vl.Click += delegate { if (KreslitVlastny != null) KreslitVlastny(); };
+            var zrus = new Button { Text = "Zrušiť", DialogResult = DialogResult.Cancel }; zrus.SetBounds(I(108), I(302), I(90), I(30)); Controls.Add(zrus);
+            ok.Text = tlacidlo; ok.SetBounds(I(206), I(302), I(94), I(30)); Controls.Add(ok);
             ok.Click += delegate { DialogResult = DialogResult.OK; Close(); }; zrus.Click += delegate { Close(); };
             AcceptButton = ok; CancelButton = zrus;
             meno.TextChanged += delegate { Zmenene(); }; ok.Enabled = Nazov != "";
@@ -69,11 +82,12 @@ namespace Domceky
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var p = new Pen(Farby.TextNa(c), 2.5f * s)) g.DrawLines(p, new[] { new PointF(14 * s, 15 * s), new PointF(19 * s, 21 * s), new PointF(29 * s, 9 * s) });
         }
+        public void Nastav(string tvar) { Tvar = tvar; Zmenene(); meno.Focus(); meno.SelectAll(); }
         void Zmenene() { ok.Enabled = Nazov != ""; foreach (Control c in Controls) if (c is Button) c.Invalidate(); if (Zmena != null) Zmena(); }
 
         protected override void OnShown(EventArgs e) { base.OnShown(e); Native.ForceForeground(Handle); meno.Focus(); meno.SelectAll(); }
         // Obycajne oznacovanie ikon na ploche nema zacat otravovat: klik mimo prazdneho panela ho zavrie.
-        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); if (novy && Visible && Nazov == "" && OwnedForms.Length == 0 && CanFocus) Close(); }
+        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); if (novy && !Kresli && Visible && Nazov == "" && OwnedForms.Length == 0 && CanFocus) Close(); }
 
         public static Point Vedla(Rectangle r, Size panel)
         {

@@ -132,8 +132,36 @@ namespace Domceky
     /// <summary>Geometria a kreslenie domceka; rovnaky kod pouziva okno aj zivy nahlad pri kresleni.</summary>
     static class Tvary
     {
-        public static readonly string[] Vsetky = { "dom", "obdlznik", "oval", "sesthran" };
-        public static readonly string[] Nazvy = { "Domček", "Obdĺžnik", "Ovál", "Šesťuholník" };
+        public static readonly string[] Vsetky = { "dom", "obdlznik", "oval", "sesthran", "trojuholnik", "hviezda", "srdce" };
+        public static readonly string[] Nazvy = { "Domček", "Obdĺžnik", "Ovál", "Šesťuholník", "Trojuholník", "Hviezda", "Srdce" };
+        /// <summary>Povodne tvary s pravidelnou mriezkou.</summary>
+        public static bool Pravidelny(string t) { return t != "trojuholnik" && t != "hviezda" && t != "srdce" && !t.StartsWith(VolnyTvar.Predpona, StringComparison.Ordinal); }
+        public static bool Platny(string t) { return Array.IndexOf(Vsetky, t) >= 0 || VolnyTvar.Body(t) != null; }
+
+        /// <summary>Mnohouholnik s jemne zaoblenymi rohmi.</summary>
+        static void Mnohouholnik(GraphicsPath p, PointF[] b, float a)
+        {
+            for (int i = 0; i < b.Length; i++)
+            {
+                PointF pred = b[(i + b.Length - 1) % b.Length], v = b[i], po = b[(i + 1) % b.Length];
+                PointF k = Smerom(v, pred, a), l = Smerom(v, po, a);
+                p.AddBezier(k, Smerom(v, k, a * .4f), Smerom(v, l, a * .4f), l);
+            }
+            p.CloseFigure();
+        }
+        static PointF Smerom(PointF z, PointF k, float d)
+        {
+            float dx = k.X - z.X, dy = k.Y - z.Y, l = (float)Math.Sqrt(dx * dx + dy * dy); if (l < .001f) return z;
+            float t = Math.Min(d, l * .4f) / l; return new PointF(z.X + dx * t, z.Y + dy * t);
+        }
+
+        static PointF[] Hviezda()
+        {
+            var b = new PointF[10];
+            for (int i = 0; i < 10; i++) { double u = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 == 0 ? 1 : .56; b[i] = new PointF((float)(Math.Cos(u) * r), (float)(Math.Sin(u) * r)); }
+            float x0 = b.Min(q => q.X), x1 = b.Max(q => q.X), y0 = b.Min(q => q.Y), y1 = b.Max(q => q.Y);
+            return b.Select(q => new PointF((q.X - x0) / (x1 - x0), (q.Y - y0) / (y1 - y0))).ToArray();
+        }
 
         public static GraphicsPath Zaoblene(RectangleF r, float a)
         {
@@ -151,8 +179,17 @@ namespace Domceky
             {
                 case "oval": p.AddEllipse(m, m, w - m, h - m); return p;
                 case "sesthran": p.AddPolygon(new[] { new PointF(w * .18f, m), new PointF(w * .82f, m), new PointF(w, h / 2), new PointF(w * .82f, h), new PointF(w * .18f, h), new PointF(m, h / 2) }); return p;
+                case "trojuholnik": Mnohouholnik(p, new[] { new PointF(z.Width / 2, m), new PointF(w, h), new PointF(m, h) }, Math.Min(16 * s, Math.Min(w, h) * .07f)); return p;
+                case "hviezda": Mnohouholnik(p, Hviezda().Select(q => new PointF(m + q.X * (w - m), m + q.Y * (h - m))).ToArray(), Math.Min(10 * s, Math.Min(w, h) * .04f)); return p;
+                case "srdce":
+                    Func<float, float, PointF> B = (x, y) => new PointF(m + x * (w - m), m + y * (h - m));
+                    p.AddBezier(B(.5f, .17f), B(.58f, -.04f), B(1.0f, -.08f), B(1, .33f)); p.AddBezier(B(1, .33f), B(1, .62f), B(.68f, .78f), B(.5f, 1));
+                    p.AddBezier(B(.5f, 1), B(.32f, .78f), B(0, .62f), B(0, .33f)); p.AddBezier(B(0, .33f), B(0, -.08f), B(.42f, -.04f), B(.5f, .17f)); p.CloseFigure(); return p;
                 case "obdlznik": p.Dispose(); return Zaoblene(new RectangleF(m, m, w - m, h - m), 10 * s);
-                default: float r = Strecha(z, s); p.AddPolygon(new[] { new PointF(z.Width / 2, m), new PointF(w, r), new PointF(w, h), new PointF(m, h), new PointF(m, r) }); return p;
+                default:
+                    PointF[] vlastne = VolnyTvar.Body(tvar);
+                    if (vlastne != null) { p.FillMode = FillMode.Winding; p.AddClosedCurve(vlastne.Select(q => new PointF(m + q.X * (w - m), m + q.Y * (h - m))).ToArray(), .5f); return p; }
+                    float r = Strecha(z, s); p.AddPolygon(new[] { new PointF(z.Width / 2, m), new PointF(w, r), new PointF(w, h), new PointF(m, h), new PointF(m, r) }); return p;
             }
         }
 
@@ -181,7 +218,7 @@ namespace Domceky
             PointF u = Uchytka(tvar, z, s);
             if (Math.Abs(p.X - u.X) < 11 * s && Math.Abs(p.Y - u.Y) < 11 * s) return new Point(1, 1);
             using (GraphicsPath o = Obrys(tvar, z, s)) using (var pen = new Pen(Color.Black, 13 * s)) if (!o.IsOutlineVisible(p, pen)) return Point.Empty;
-            float x = p.X / z.Width * 2 - 1, y = p.Y / z.Height * 2 - 1, prah = tvar == "oval" ? .38f : .85f;
+            float x = p.X / z.Width * 2 - 1, y = p.Y / z.Height * 2 - 1, prah = tvar == "oval" ? .38f : Pravidelny(tvar) ? .85f : .6f;
             var r = new Point(Math.Abs(x) > prah ? Math.Sign(x) : 0, Math.Abs(y) > prah ? Math.Sign(y) : 0);
             if (r.IsEmpty) r = Math.Abs(x) > Math.Abs(y) ? new Point(Math.Sign(x), 0) : new Point(0, Math.Sign(y)); // sikme hrany
             return r;
@@ -199,15 +236,27 @@ namespace Domceky
         {
             if (tvar == "oval") return new PointF(z.Width * .83f, z.Height * .83f);
             if (tvar == "sesthran") return new PointF(z.Width * .80f, z.Height - 13 * s);
-            return new PointF(z.Width - 13 * s, z.Height - 13 * s);
+            if (Pravidelny(tvar)) return new PointF(z.Width - 13 * s, z.Height - 13 * s);
+            // Najpravejsi dolny bod obrysu, posunuty dovnutra.
+            using (GraphicsPath o = Obrys(tvar, z, s))
+            {
+                o.Flatten(null, .5f); PointF k = o.PathPoints.OrderByDescending(q => q.X / z.Width + q.Y / z.Height).First();
+                for (float d = 8 * s; d < 60 * s; d += 2 * s)
+                {
+                    PointF c = Smerom2(k, new PointF(z.Width / 2, z.Height / 2), d);
+                    if (new[] { new PointF(6, 0), new PointF(-6, 0), new PointF(0, 6), new PointF(0, -6) }.All(q => o.IsVisible(c.X + q.X * s, c.Y + q.Y * s))) return c;
+                }
+                return Smerom2(k, new PointF(z.Width / 2, z.Height / 2), 14 * s);
+            }
         }
+        static PointF Smerom2(PointF z, PointF k, float d) { float dx = k.X - z.X, dy = k.Y - z.Y, l = Math.Max(1, (float)Math.Sqrt(dx * dx + dy * dy)); return new PointF(z.X + dx / l * d, z.Y + dy / l * d); }
 
         public static void Kresli(Graphics g, string tvar, string nazov, Color c, SizeF z, float s, bool zvyrazni, int priehladnost)
         {
             int telo = new[] { 238, 160, 50 }[priehladnost], hlava = new[] { 255, 150, 95 }[priehladnost], obrys = new[] { 255, 210, 170 }[priehladnost];
             if (zvyrazni) telo = Math.Min(248, telo + 70);
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            float head = Hlava(tvar, z, s);
+            Geometria geo = Geometria.Pre(tvar, z, s, nazov); float head = geo.Hlava;
             using (GraphicsPath p = Obrys(tvar, z, s))
             {
                 using (var b = new SolidBrush(Color.FromArgb(telo, Farby.Mix(c, Color.White, priehladnost == 2 ? .25f : zvyrazni ? .66f : .80f)))) g.FillPath(b, p);
@@ -220,9 +269,8 @@ namespace Domceky
                 }
                 using (var pen = new Pen(Color.FromArgb(obrys, Farby.Mix(c, Color.Black, .25f)), (zvyrazni ? 3.5f : 2f) * s) { LineJoin = LineJoin.Round }) g.DrawPath(pen, p);
             }
-            float pad = tvar == "oval" ? z.Width * .2f : tvar == "sesthran" ? z.Width * .17f : 12 * s;
             using (var f = new Font("Segoe UI", 15 * s, FontStyle.Bold, GraphicsUnit.Pixel)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
-                Text(g, nazov, f, sf, new RectangleF(pad, head - 30 * s, z.Width - 2 * pad, 26 * s), priehladnost == 2 ? Color.White : Farby.TextNa(c), s, priehladnost > 0);
+                Text(g, nazov, f, sf, geo.Titulok, priehladnost == 2 ? Color.White : Farby.TextNa(c), s, priehladnost > 0);
         }
 
         /// <summary>Cez priesvitny domcek vidno tapetu, preto text dostane makky obrys v opacnej farbe, aby ostal citatelny.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -84,23 +85,40 @@ namespace Domceky
         public void Dispose() { Native.UnhookWindowsHookEx(hook); }
     }
 
-    /// <summary>Kreslenie z ponuky pri hodinach: zatmi obrazovku, aby sa dalo kreslit aj cez ikony.</summary>
+    /// <summary>Zatmi obrazovku, aby sa dalo kreslit aj cez ikony: bud pravidelny domcek tahanim, alebo vlastny obrys jednym tahom.</summary>
     class Platno : Form
     {
-        public event Action<Rectangle> Tahanie, Hotovo;
-        Point start; bool drzi;
-        public Platno()
+        public event Action<Rectangle> Tahanie, Hotovo; public event Action<IList<PointF>> Tah, Obrys; public event Action Zaciatok;
+        readonly bool volne; readonly List<PointF> body = new List<PointF>();
+        Point start; bool drzi; int posledne;
+        public Platno(bool volne)
         {
+            this.volne = volne;
             FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true; BackColor = Color.Black; Opacity = .35; Cursor = Cursors.Cross; KeyPreview = true; AutoScaleMode = AutoScaleMode.None;
             Bounds = SystemInformation.VirtualScreen;
         }
         protected override void OnShown(EventArgs e) { base.OnShown(e); Bounds = SystemInformation.VirtualScreen; Native.ForceForeground(Handle); }
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { start = Cursor.Position; drzi = true; } else Close(); }
-        protected override void OnMouseMove(MouseEventArgs e) { if (drzi) Tahanie(Kreslenie.Obdlznik(start, Cursor.Position)); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) { Close(); return; }
+            start = Cursor.Position; drzi = true; body.Clear(); body.Add(start);
+            if (Zaciatok != null) Zaciatok();
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (!drzi) return;
+            if (!volne) { Tahanie(Kreslenie.Obdlznik(start, Cursor.Position)); return; }
+            Point p = Cursor.Position; PointF q = body[body.Count - 1];
+            if (Math.Abs(p.X - q.X) + Math.Abs(p.Y - q.Y) < 3) return;
+            body.Add(p);
+            if (Environment.TickCount - posledne > 15) { Tah(body); posledne = Environment.TickCount; }
+        }
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (!drzi) return; drzi = false; Rectangle r = Kreslenie.Obdlznik(start, Cursor.Position);
+            if (!drzi) return; drzi = false;
+            if (volne) { Obrys(body); return; }
+            Rectangle r = Kreslenie.Obdlznik(start, Cursor.Position);
             if (r.Width > 20 && r.Height > 20) { Hide(); Hotovo(r); Close(); }
         }
     }

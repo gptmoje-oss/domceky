@@ -34,23 +34,49 @@ namespace Domceky {
     string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), prof = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     T("odmietne Dokumenty, profil, disk, Windows, domcek", Odmietne(foto, docs) && Odmietne(foto, prof) && Odmietne(foto, "C:\\") && Odmietne(foto, "C:\\windows\\system32") && Odmietne(foto, hud.Cesta) && Odmietne(foto, Store.Root) && Odmietne(foto, prof + "\\Downloads"));
     bool chyta = true, mimo = true;
-    foreach (string t in Tvary.Vsetky) foreach (var z in new[] { new SizeF(170, 170), new SizeF(260, 190), new SizeF(600, 400) }) {
+    foreach (string t in Tvary.Vsetky.Take(4)) foreach (var z in new[] { new SizeF(170, 170), new SizeF(260, 190), new SizeF(600, 400) }) {
       PointF u = Tvary.Uchytka(t, z, 1); chyta &= Tvary.Okraj(t, z, 1, u) == new Point(1, 1) && Tvary.Okraj(t, z, 1, new PointF(4, z.Height / 2)).X == -1 && Tvary.Okraj(t, z, 1, new PointF(z.Width - 5, z.Height / 2)).X == 1 && Tvary.Okraj(t, z, 1, new PointF(z.Width / 2, z.Height - 4)).Y == 1;
       mimo &= Tvary.Okraj(t, z, 1, new PointF(z.Width / 2, z.Height / 2)).IsEmpty && Tvary.Okraj(t, z, 1, new PointF(z.Width / 2, Tvary.Hlava(t, z, 1) - 12)).IsEmpty; }
     T("velkost sa da chytit vo vsetkych tvaroch a rozmeroch", chyta); T("stred a hlavicka ostavaju volne", mimo);
+    // ---- vlastne a nepravidelne tvary ----
+    var nah = new Random(5); var tah = new System.Collections.Generic.List<PointF>(); for (int i = 0; i < 150; i++) { double u = i * 2 * Math.PI / 140 - 1; tah.Add(new PointF((float)(500 + Math.Cos(u) * (220 + 40 * Math.Sin(3 * u)) + nah.Next(-3, 4)), (float)(400 + Math.Sin(u) * 170 + nah.Next(-3, 4)))); }
+    RectangleF kde; string vl = VolnyTvar.ZTahu(tah, out kde); T("tah rukou: tvar na mieste, kde bol nakresleny", vl != null && Math.Abs(kde.X + kde.Width / 2 - 500) < 40 && kde.Width > 380 && kde.Width < 540);
+    PointF[] vb = VolnyTvar.Body(vl); double ostry = 0; for (int i = 0; i < vb.Length; i++) { PointF A = vb[i], B = vb[(i + 1) % vb.Length], C = vb[(i + 2) % vb.Length]; double d = Math.Abs(Math.Atan2(C.Y - B.Y, C.X - B.X) - Math.Atan2(B.Y - A.Y, B.X - A.X)); ostry = Math.Max(ostry, Math.Min(d, 2 * Math.PI - d)); }
+    T("obrys je hladky a uzavrety (najvacsi zlom " + (int)(ostry * 57.3) + " st.)", ostry < .7);
+    RectangleF x1; T("ciara ani klik nie su tvar", VolnyTvar.ZTahu(Enumerable.Range(0, 50).Select(i => new PointF(i * 8, i * 2)).ToArray(), out x1) == null && VolnyTvar.ZTahu(new[] { new PointF(5, 5) }, out x1) == null);
+    string osm = VolnyTvar.ZTahu(Enumerable.Range(0, 200).Select(i => i * 2 * Math.PI / 200).Select(u => new PointF((float)(300 + 250 * Math.Cos(u)), (float)(300 + (Math.Cos(u) > 0 ? 180 : 60) * Math.Sin(2 * u)))).ToArray(), out x1); T("z osmicky ostane vacsia slucka", osm != null && x1.Width < 320 && x1.Height > 250);
+    T("poskodeny tvar sa odmietne", !Tvary.Platny("vlastny:1,2;x") && !Tvary.Platny("vlastny:") && !Tvary.Platny("blbost") && Tvary.Platny(vl) && Tvary.Platny("hviezda"));
+    foreach (string t in Tvary.Vsetky.Skip(4).Concat(new[] { vl, osm })) {
+      string meno = t.Split(':')[0]; int vonku = 0, policok = 0, rohov = 0; bool uch = true, tit = true, hrana = true, prekryv = false; string rozm = "";
+      foreach (float s in new[] { 1f, 1.5f }) foreach (var z0 in new[] { new SizeF(170, 170), new SizeF(260, 200), new SizeF(330, 420), new SizeF(600, 420), new SizeF(900, 800) }) {
+        var z = new SizeF(z0.Width * s, z0.Height * s); Geometria g = Geometria.Pre(t, z, s, "Fotky"); rozm += g.NaStranu + (g.K < 1 ? "*" : "") + " ";
+        using (var o = Tvary.Obrys(t, z, s)) {
+          RectangleF[] vs = g.Riadky.SelectMany(q => q).ToArray(); policok += vs.Length;
+          foreach (RectangleF q in vs) { foreach (var b in new[] { new PointF(q.X + 2, q.Y + 3 * s), new PointF(q.Right - 2, q.Y + 3 * s), new PointF(q.X + 2, q.Bottom - 7 * s), new PointF(q.Right - 2, q.Bottom - 7 * s), new PointF(q.X + 2, q.Y + q.Height / 2), new PointF(q.Right - 2, q.Y + q.Height / 2) }) { rohov++; if (!o.IsVisible(b)) vonku++; }
+            prekryv |= vs.Any(w => w != q && RectangleF.Inflate(w, -1, -1).IntersectsWith(q)) || q.Y < g.Titulok.Bottom; }
+          tit &= o.IsVisible(g.Titulok.X + 1, g.Titulok.Y + 2) && o.IsVisible(g.Titulok.Right - 1, g.Titulok.Y + 2) && o.IsVisible(g.Titulok.X + 1, g.Titulok.Bottom - 2) && o.IsVisible(g.Titulok.Right - 1, g.Titulok.Bottom - 2) && g.Titulok.Width > 40 * s;
+          PointF u = Tvary.Uchytka(t, z, s); uch &= o.IsVisible(u) && Tvary.Okraj(t, z, s, u) == new Point(1, 1);
+          o.Flatten(null, 1); hrana &= o.PathPoints.All(q => !Tvary.Okraj(t, z, s, q).IsEmpty);
+        } }
+      T(meno + ": ikony vnutri (" + vonku + "/" + rohov + " von; policok " + rozm + ")", vonku == 0); T(meno + ": bez prekrytia", !prekryv); T(meno + ": nazov, uchytka, cely obrys", tit && uch && hrana); if (!(tit && uch && hrana)) Console.WriteLine(" nazov " + tit + " uchytka " + uch + " hrana " + hrana);
+    }
+    { RectangleF ti = Geometria.Pre("srdce", new SizeF(430, 400), 1, "Rodina").Titulok; T("nazov v srdci je v strede", Math.Abs(ti.X + ti.Width / 2 - 215) < 4); }
+    Func<int, int> ihlan = y => y % 3 + 1; var P7 = Rozlozenie.Vypocitaj("abcdefghijkl".Select(c => c.ToString()), new System.Collections.Generic.Dictionary<string, Point>(), ihlan); T("nerovnake riadky: vsetko ma vlastne policko", P7.Values.Distinct().Count() == 12 && P7.Values.All(p => p.X < ihlan(p.Y)));
+    P7 = Rozlozenie.Presun(P7, new[] { "a", "b", "c" }, "a", new Point(0, 3), ihlan); T("nerovnake riadky: presun skupiny", P7.Values.Distinct().Count() == 12 && P7.Values.All(p => p.X < ihlan(p.Y)));
     T("tahanie vlavo drzi pravu stranu", Tvary.Zmen(new Rectangle(100, 100, 300, 300), new Point(-1, 0), 500, 0, new Size(170, 170)) == new Rectangle(230, 100, 170, 300));
     var U = new System.Collections.Generic.Dictionary<string, Point>(StringComparer.OrdinalIgnoreCase);
-    var R = Rozlozenie.Vypocitaj(new[] { "a", "b", "c", "d" }, U, 3); T("bez ulozenych policok ide podla poradia", R["a"] == new Point(0, 0) && R["d"] == new Point(0, 1));
-    R = Rozlozenie.Presun(R, new[] { "a" }, "a", new Point(2, 2), 3); T("na prazdne policko, ostatne stoja", R["a"] == new Point(2, 2) && R["b"] == new Point(1, 0));
-    R = Rozlozenie.Presun(R, new[] { "b" }, "b", new Point(2, 2), 3); T("obsadene policko sa vymeni", R["b"] == new Point(2, 2) && R["a"] == new Point(1, 0));
-    R = Rozlozenie.Presun(R, new[] { "a", "c" }, "a", new Point(0, 2), 3); T("skupina drzi tvar", R["a"] == new Point(0, 2) && R["c"] == new Point(1, 2));
-    T("uzsi domcek: nic sa neprekryje", Rozlozenie.Vypocitaj(R.Keys, R, 1).Values.Distinct().Count() == 4);
+    var R = Rozlozenie.Vypocitaj(new[] { "a", "b", "c", "d" }, U, y => 3); T("bez ulozenych policok ide podla poradia", R["a"] == new Point(0, 0) && R["d"] == new Point(0, 1));
+    R = Rozlozenie.Presun(R, new[] { "a" }, "a", new Point(2, 2), y => 3); T("na prazdne policko, ostatne stoja", R["a"] == new Point(2, 2) && R["b"] == new Point(1, 0));
+    R = Rozlozenie.Presun(R, new[] { "b" }, "b", new Point(2, 2), y => 3); T("obsadene policko sa vymeni", R["b"] == new Point(2, 2) && R["a"] == new Point(1, 0));
+    R = Rozlozenie.Presun(R, new[] { "a", "c" }, "a", new Point(0, 2), y => 3); T("skupina drzi tvar", R["a"] == new Point(0, 2) && R["c"] == new Point(1, 2));
+    T("uzsi domcek: nic sa neprekryje", Rozlozenie.Vypocitaj(R.Keys, R, y => 1).Values.Distinct().Count() == 4);
     foto.Policka["a.b.txt"] = new Point(2, 5); Store.Premenuj(foto, "a.b.txt", "c.txt"); T("premenovanie drzi policko aj povod", foto.Policka["c.txt"] == new Point(2, 5) && foto.Povod["c.txt"] == Path.Combine(D, "c.txt") && File.Exists(Path.Combine(foto.Cesta, "c.txt")));
     bool odm = false; try { Store.Premenuj(foto, "c.txt", "x?y"); } catch (OdmietnuteException) { odm = true; } T("zle meno odmietnute", odm);
     Store.Premenuj(foto, "c.txt", "a.b.txt");
-    Store.Uprav(foto, "Obrázky", Color.Green, "sesthran"); T("premenovany", Directory.Exists(Path.Combine(Store.Root, "Obrázky")) && Store.Polozky(foto).Length == 3);
+    Store.Uprav(foto, "Obrázky", Color.Green, "sesthran", foto.Miesto); T("premenovany", Directory.Exists(Path.Combine(Store.Root, "Obrázky")) && Store.Polozky(foto).Length == 3);
     File.Delete(Path.Combine(D, "a.b.txt")); Store.Priehladnost = 2; Store.Save(); Store.Priehladnost = 0;
     Store.Load(); foto = Store.Domy.First(x => x.Nazov == "Obrázky"); T("nacitane z disku", Store.Priehladnost == 2 && foto.Policka["a.b.txt"] == new Point(2, 5) && foto.Povod.Count == 3 && foto.Tvar == "sesthran" && foto.Farba.ToArgb() == Color.Green.ToArgb());
+    Store.Uprav(foto, "Obrázky", foto.Farba, vl, new Rectangle(5, 6, 300, 310)); Store.Load(); foto = Store.Domy.First(x => x.Nazov == "Obrázky"); T("vlastny tvar prezije ulozenie", foto.Tvar == vl && foto.Policka.Count == 0 && foto.Miesto == new Rectangle(5, 6, 300, 310));
     Store.Zrus(foto); T("zruseny, vsetko spat", !Directory.Exists(Path.Combine(Store.Root, "Obrázky")) && File.Exists(s1) && File.Exists(p1 + N + "x.txt") && Directory.Exists(p1 + " (2)") && !File.Exists(p1 + N + "desktop.ini"));
     File.WriteAllText(Path.Combine(Store.Root, "domceky.xml"), "pokazene"); Store.Load(); T("pokazene nastavenia: domcek neostane stratny", Store.Domy.Any(x => x.Priecinok == "Hudba"));
     Store.Zrus(Store.Domy.First(x => x.Priecinok == "Hudba")); Directory.Delete(p1, true); Directory.Delete(p1 + " (2)", true); Directory.Delete(p2, true); File.Delete(s1);

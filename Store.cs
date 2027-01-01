@@ -63,6 +63,7 @@ namespace Domceky
                     if (d.Priecinok != CleanName(d.Priecinok)) throw new InvalidDataException("priecinok");
                     foreach (XmlElement p in e.SelectNodes("polozka")) d.Povod[p.GetAttribute("nazov")] = p.GetAttribute("povod");
                     foreach (XmlElement p in e.SelectNodes("policko")) d.Policka[p.GetAttribute("nazov")] = new Point(int.Parse(p.GetAttribute("x"), CultureInfo.InvariantCulture), int.Parse(p.GetAttribute("y"), CultureInfo.InvariantCulture));
+                    if (!Tvary.Platny(d.Tvar)) d.Tvar = "dom";
                     list.Add(d);
                 }
                 KreslitNaPloche = x.DocumentElement.GetAttribute("kreslit") != "0";
@@ -215,7 +216,7 @@ namespace Domceky
             Domy.Add(d); Save(); return d;
         }
 
-        public static void Uprav(Dom d, string nazov, Color farba, string tvar)
+        public static void Uprav(Dom d, string nazov, Color farba, string tvar, Rectangle miesto)
         {
             string clean = CleanName(nazov);
             if (nazov != d.Nazov && !Same(clean, d.Priecinok))
@@ -223,7 +224,8 @@ namespace Domceky
                 string to = Free(Root, clean);
                 Directory.Move(d.Cesta, to); d.Priecinok = Path.GetFileName(to);
             }
-            d.Nazov = nazov; d.Farba = farba; d.Tvar = tvar; Save();
+            if (tvar != d.Tvar && !(Tvary.Pravidelny(tvar) && Tvary.Pravidelny(d.Tvar))) d.Policka.Clear(); // ine policka, stare usporiadanie by v nich nedavalo zmysel
+            d.Nazov = nazov; d.Farba = farba; d.Tvar = tvar; d.Miesto = miesto; Save();
         }
 
         /// <summary>Vrati obsah a zrusi domcek. Priecinok sa maze len prazdny.</summary>

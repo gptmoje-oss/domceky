@@ -58,6 +58,7 @@ namespace Domceky
         {
             var m = new ContextMenuStrip();
             m.Items.Add("Nakresliť nový domček", null, delegate { KresliNaPlatno(); });
+            m.Items.Add("Nakresliť vlastný tvar", null, delegate { KresliVlastny(); });
             var k = new ToolStripMenuItem("Kresliť ťahaním po ploche") { CheckOnClick = true, Checked = Store.KreslitNaPloche };
             k.Click += delegate { Store.KreslitNaPloche = k.Checked; Store.Save(); }; m.Items.Add(k);
             m.Items.Add(PonukaPriehladnosti());
@@ -93,16 +94,17 @@ namespace Domceky
         void Nahlad(Rectangle r) { Nahlad(r, "Nový domček", poslednaFarba, poslednyTvar); }
         void Nahlad(Rectangle r, string nazov, Color c, string tvar)
         {
-            if (nahlad == null) { nahlad = new VrstvaOkno(Native.WS_EX_TRANSPARENT) { TopMost = true }; IntPtr h = nahlad.Handle; nahlad.Show(); }
+            Vrstva();
             float s = Native.Scale(nahlad.Handle);
             nahlad.Obraz(r, g => Tvary.Kresli(g, tvar, nazov, c, r.Size, s, true, Store.Priehladnost));
         }
+        void Vrstva() { if (nahlad == null) { nahlad = new VrstvaOkno(Native.WS_EX_TRANSPARENT) { TopMost = true }; IntPtr h = nahlad.Handle; nahlad.Show(); } }
         void SkryNahlad() { if (nahlad != null) { nahlad.Dispose(); nahlad = null; } }
 
         void KresliNaPlatno()
         {
             if (panel != null) { panel.Activate(); return; }
-            var p = new Platno(); p.Tahanie += Nahlad; p.Hotovo += r => Vytvor(r, null); p.FormClosed += delegate { if (panel == null) SkryNahlad(); }; p.Show();
+            var p = new Platno(false); p.Tahanie += Nahlad; p.Hotovo += r => Vytvor(r, null); p.FormClosed += delegate { if (panel == null) SkryNahlad(); }; p.Show();
         }
 
         // ---- hromadne vkladanie oznacenych ikon ----
@@ -146,56 +148,126 @@ namespace Domceky
             if (chyby.Count > 0) Sprava((cesty.Length > 1 ? "Ostatné sú v domčeku, toto ostalo na mieste:\n\n" : "") + string.Join("\n\n", chyby.ToArray()));
         }
 
-        void Vytvor(Rectangle r, string[] obsah)
+        void Vytvor(Rectangle r, string[] obsah) { Vytvor(r, obsah, poslednyTvar); }
+        void Vytvor(Rectangle r, string[] obsah, string tvarNaZaciatok)
         {
             if (panel != null) { panel.Close(); }
-            Nahlad(r); float s = Native.Scale(nahlad.Handle); Size min = DomOkno.Min(s);
+            float s = Native.Scale(Handle); Size min = DomOkno.Min(s);
             r.Size = new Size(Math.Max(r.Width, min.Width), Math.Max(r.Height, min.Height));
-            if (obsah != null) r = PreObsah(r, obsah.Length, s);
-            Otvor(new PanelDomceka("Nový domček", "Vytvoriť", "", poslednaFarba, poslednyTvar, s, true), r, delegate(PanelDomceka p)
+            Otvor(new PanelDomceka("Nový domček", "Vytvoriť", "", poslednaFarba, tvarNaZaciatok, s, true), r, obsah == null ? 0 : obsah.Length, delegate(PanelDomceka p)
             {
-                Dom d = Store.Novy(p.Nazov, p.Farba, p.Tvar, r); poslednaFarba = p.Farba; poslednyTvar = p.Tvar; Pridaj(d);
+                Dom d = Store.Novy(p.Nazov, p.Farba, p.Tvar, p.Miesto); poslednaFarba = p.Farba; if (Tvary.Pravidelny(p.Tvar)) poslednyTvar = p.Tvar; Pridaj(d);
                 if (obsah != null) Vloz(okna[okna.Count - 1], obsah);
             });
         }
 
-        // Zvacsi domcek, aby sa doň zmestilo vsetko oznacene (kym staci obrazovka, potom sa roluje).
-        static Rectangle PreObsah(Rectangle r, int n, float s)
+        // Zvacsi domcek, aby sa doň zmestilo n poloziek (kym staci obrazovka; potom sa roluje alebo listuje).
+        static Rectangle PreObsah(Rectangle r, int n, float s, string tvar)
         {
-            Rectangle w = Screen.FromRectangle(r).WorkingArea; float b = 92 * s;
-            for (int i = 0; i < 200; i++)
+            Rectangle w = Screen.FromRectangle(r).WorkingArea; float pomer = r.Width / (float)r.Height;
+            for (int i = 0; i < 200 && Zmesti(tvar, r.Size, s) < n; i++)
             {
-                RectangleF o = Tvary.Obsah("oval", r.Size, s); // oval ma najmenej miesta, tak tvar mozno zmenit
-                int st = Math.Max(1, (int)(o.Width / b)); if (Math.Ceiling(n / (double)st) * b <= o.Height) break;
-                if (r.Width <= r.Height * 1.3f && r.Width < w.Width * .8f) r.Width += (int)(20 * s); else if (r.Height < w.Height * .8f) r.Height += (int)(20 * s); else break;
+                int krok = (int)(20 * s); bool sirka = r.Width + krok <= w.Width * .85f, vyska = r.Height + krok <= w.Height * .85f;
+                if (!sirka && !vyska) break;
+                if (sirka && (!vyska || r.Width <= r.Height * Math.Max(.8f, Math.Min(1.6f, pomer)))) r.Width += krok; else r.Height += krok;
             }
             r.X = Math.Max(w.X, Math.Min(r.X, w.Right - r.Width)); r.Y = Math.Max(w.Y, Math.Min(r.Y, w.Bottom - r.Height));
             return r;
+        }
+        static int Zmesti(string tvar, Size z, float s)
+        {
+            Geometria g = Geometria.Pre(tvar, z, s, ""); if (g.Stranky) return g.K < 1 ? 0 : g.NaStranu;
+            return Math.Max(1, (int)(g.Obsah.Width / (92 * s))) * (int)(g.Obsah.Height / (92 * s));
         }
 
         public void Uprav(DomOkno o)
         {
             if (panel != null) panel.Close();
             Dom d = o.Dom;
-            Otvor(new PanelDomceka("Upraviť domček", "Uložiť", d.Nazov, d.Farba, d.Tvar, Native.Scale(o.Handle), false), d.Miesto, delegate(PanelDomceka p)
+            Otvor(new PanelDomceka("Upraviť domček", "Uložiť", d.Nazov, d.Farba, d.Tvar, Native.Scale(o.Handle), false), d.Miesto, Store.Polozky(d).Length, delegate(PanelDomceka p)
             {
                 o.Nesleduj(); // otvorene sledovanie by zablokovalo premenovanie priecinka
-                try { Store.Uprav(d, p.Nazov, p.Farba, p.Tvar); } finally { o.Sleduj(); o.Nacitaj(); }
+                try { Store.Uprav(d, p.Nazov, p.Farba, p.Tvar, p.Miesto); } finally { o.Sleduj(); o.NaMiesto(); o.Nacitaj(); }
             });
         }
 
-        void Otvor(PanelDomceka p, Rectangle r, Action<PanelDomceka> hotovo)
+        /// <summary>n je pocet poloziek, ktore v domceku budu; po zmene tvaru sa domcek podla neho zvacsi, co hned vidno v nahlade.</summary>
+        void Otvor(PanelDomceka p, Rectangle r, int n, Action<PanelDomceka> hotovo)
         {
-            panel = p; p.Location = PanelDomceka.Vedla(r, p.Size);
-            Action ukaz = delegate { Nahlad(r, p.Nazov == "" ? "Nový domček" : p.Nazov, p.Farba, p.Tvar); };
+            float s = Native.Scale(Handle); string tvar = p.Tvar;
+            panel = p; p.Miesto = p.Text == "Nový domček" ? PreObsah(r, n, s, tvar) : r; p.Location = PanelDomceka.Vedla(p.Miesto, p.Size);
+            Action ukaz = delegate
+            {
+                if (p.Tvar != tvar) { tvar = p.Tvar; p.Miesto = PreObsah(r, n, s, tvar); }
+                Nahlad(p.Miesto, p.Nazov == "" ? "Nový domček" : p.Nazov, p.Farba, p.Tvar);
+            };
             p.Zmena += ukaz;
+            p.KreslitVlastny += delegate
+            {
+                p.Kresli = true; p.Hide(); SkryNahlad();
+                VlastnyTvar(p.Farba, s, delegate(string t, Rectangle kde)
+                {
+                    p.Kresli = false;
+                    if (t != null) { Size min = DomOkno.Min(s); kde.Size = new Size(Math.Max(kde.Width, min.Width), Math.Max(kde.Height, min.Height)); r = kde; tvar = null; p.Tvar = t; }
+                    ukaz(); p.Location = PanelDomceka.Vedla(p.Miesto, p.Size); p.Show(); p.Nastav(p.Tvar); Native.ForceForeground(p.Handle);
+                });
+            };
             p.FormClosed += delegate
             {
                 bool ok = p.DialogResult == DialogResult.OK; panel = null; SkryNahlad();
                 if (ok) Skus(delegate { hotovo(p); });
-                p.BeginInvoke((Action)p.Dispose);
+                if (p.IsHandleCreated) p.BeginInvoke((Action)p.Dispose);
             };
             ukaz(); p.Show();
+        }
+
+        /// <summary>Kreslenie obrysu jednym tahom. Uz pocas tahu vidno vyhladeny a uzavrety utvar; null znamena zrusene.</summary>
+        void VlastnyTvar(Color c, float s, Action<string, Rectangle> hotovo)
+        {
+            var p = new Platno(true); string vysledok = null; var kde = Rectangle.Empty;
+            p.Zaciatok += SkryNahlad; // klik zdvihne platno nad nahlad, prvy pohyb ho vytvori znova navrchu
+            p.Tah += b => NahladTahu(b, c, s);
+            p.Obrys += delegate(IList<PointF> b)
+            {
+                RectangleF r; vysledok = VolnyTvar.ZTahu(b, out r);
+                if (vysledok == null) { Napoveda("To bolo príliš malé. Obtiahni väčší tvar jedným ťahom.", s); return; }
+                kde = Rectangle.Round(r); p.Close();
+            };
+            p.FormClosed += delegate { SkryNahlad(); BeginInvoke((Action)p.Dispose); hotovo(vysledok, kde); };
+            p.Shown += delegate { BeginInvoke((Action)delegate { if (!p.IsDisposed && p.Visible) Napoveda("Nakresli obrys jedným ťahom, uzavrie sa sám. Esc zruší.", s); }); };
+            p.Show();
+        }
+
+        void KresliVlastny()
+        {
+            if (panel != null) { panel.Activate(); return; }
+            VlastnyTvar(poslednaFarba, Native.Scale(Handle), (t, r) => { if (t != null) Vytvor(r, null, t); });
+        }
+
+        void NahladTahu(IList<PointF> b, Color c, float s)
+        {
+            Vrstva(); float x0 = b.Min(q => q.X), y0 = b.Min(q => q.Y); int o = (int)(14 * s);
+            var r = new Rectangle((int)x0 - o, (int)y0 - o, (int)(b.Max(q => q.X) - x0) + 2 * o, (int)(b.Max(q => q.Y) - y0) + 2 * o);
+            RectangleF kde; string t = VolnyTvar.ZTahu(b, out kde); PointF[] ciara = b.Select(q => new PointF(q.X - r.X, q.Y - r.Y)).ToArray();
+            nahlad.Obraz(r, delegate(Graphics g)
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                if (t != null)
+                    using (var p = Tvary.Obrys(t, kde.Size, s)) using (var vypln = new SolidBrush(Color.FromArgb(150, Farby.Mix(c, Color.White, .55f)))) using (var pero = new Pen(c, 3 * s))
+                    { g.TranslateTransform(kde.X - r.X, kde.Y - r.Y); g.FillPath(vypln, p); g.DrawPath(pero, p); g.ResetTransform(); }
+                if (ciara.Length > 1) using (var pero = new Pen(Color.FromArgb(t == null ? 255 : 90, Color.White), 2.5f * s)) g.DrawLines(pero, ciara);
+            });
+        }
+
+        void Napoveda(string t, float s)
+        {
+            Vrstva(); Rectangle w = Screen.FromPoint(Cursor.Position).WorkingArea; var r = new Rectangle(0, 0, (int)(560 * s), (int)(52 * s)); r.X = w.X + (w.Width - r.Width) / 2; r.Y = w.Y + (int)(60 * s);
+            nahlad.Obraz(r, delegate(Graphics g)
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                using (var p = Tvary.Zaoblene(new RectangleF(1, 1, r.Width - 2, r.Height - 2), 14 * s)) using (var b = new SolidBrush(Color.FromArgb(235, 28, 32, 40))) g.FillPath(b, p);
+                using (var f = new Font("Segoe UI", 17 * s, GraphicsUnit.Pixel)) using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) g.DrawString(t, f, Brushes.White, new RectangleF(0, 0, r.Width, r.Height), sf);
+            });
         }
 
         public void Zrus(DomOkno o)

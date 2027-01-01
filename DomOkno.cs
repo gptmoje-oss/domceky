@@ -67,6 +67,7 @@ namespace Domceky
             Sleduj(); Nacitaj();
         }
 
+        public void NaMiesto() { miesto = NaObrazovku(Dom.Miesto); strana = scroll = 0; }
         static Rectangle NaObrazovku(Rectangle r)
         {
             var head = new Rectangle(r.X + r.Width / 4, r.Y, r.Width / 2, 60);
@@ -106,23 +107,41 @@ namespace Domceky
 
         // ---- rozlozenie ----
         float Bunka { get { return 92 * s; } }
-        RectangleF Obsah { get { return Tvary.Obsah(Dom.Tvar, miesto.Size, s); } }
+        Geometria Geo { get { return Geometria.Pre(Dom.Tvar, miesto.Size, s, Dom.Nazov); } }
+        RectangleF Obsah { get { return Geo.Obsah; } }
+        int strana;
+        int Stran { get { return Geo.Stranky && bunky.Count > 0 ? bunky.Values.Max(b => b.Y) / Geo.Riadky.Count + 1 : 1; } }
+        int VRiadku(int y) { Geometria g = Geo; return g.Stranky ? g.Riadky[y % g.Riadky.Count].Length : Stlpce; }
+        RectangleF Policko(Point b)
+        {
+            Geometria g = Geo;
+            if (g.Stranky) { int n = g.Riadky.Count; return b.Y / n == strana ? g.Riadky[b.Y % n][b.X] : new RectangleF(-9999, -9999, 1, 1); }
+            float sirka = g.Obsah.Width / Stlpce; return new RectangleF(g.Obsah.X + b.X * sirka, g.Obsah.Y + b.Y * Bunka - scroll, sirka, Bunka);
+        }
+        // Bodky stran su v hlavicke pod nazvom.
+        PointF Bodka(int i) { RectangleF t = Geo.Titulok; return new PointF(t.X + t.Width / 2 + (i - (Stran - 1) / 2f) * 12 * s, t.Bottom + 1 * s); }
+        int BodkaNa(Point p) { int n = Stran; if (n > 1) for (int i = 0; i < n; i++) { PointF b = Bodka(i); if (Math.Abs(p.X - b.X) <= 6 * s && Math.Abs(p.Y - b.Y) <= 7 * s) return i; } return -1; }
         int Stlpce { get { return Math.Max(1, (int)(Obsah.Width / Bunka)); } }
-        int MaxScroll { get { return Math.Max(0, (int)Math.Ceiling((bunky.Count == 0 ? 0 : bunky.Values.Max(b => b.Y) + 1) * Bunka - Obsah.Height)); } }
+        int MaxScroll { get { return Geo.Stranky ? 0 : Math.Max(0, (int)Math.Ceiling((bunky.Count == 0 ? 0 : bunky.Values.Max(b => b.Y) + 1) * Bunka - Obsah.Height)); } }
         RectangleF Miesto(int i)
         {
-            RectangleF o = Obsah; float sirka = o.Width / Stlpce;
-            Point b = bunky[Path.GetFileName(polozky[i])];
-            return new RectangleF(o.X + b.X * sirka, o.Y + b.Y * Bunka - scroll, sirka, Bunka);
+            return Policko(bunky[Path.GetFileName(polozky[i])]);
         }
         Point PolickoNa(Point p)
         {
-            RectangleF o = Obsah;
+            Geometria g = Geo; RectangleF o = g.Obsah;
+            if (g.Stranky)
+            {
+                Point naj = Point.Empty; float d = float.MaxValue;
+                for (int y = 0; y < g.Riadky.Count; y++) for (int x = 0; x < g.Riadky[y].Length; x++)
+                    { RectangleF r = g.Riadky[y][x]; float dx = r.X + r.Width / 2 - p.X, dy = r.Y + r.Height / 2 - p.Y; if (dx * dx + dy * dy < d) { d = dx * dx + dy * dy; naj = new Point(x, strana * g.Riadky.Count + y); } }
+                return naj;
+            }
             return new Point(Math.Max(0, Math.Min(Stlpce - 1, (int)((p.X - o.X) / (o.Width / Stlpce)))), Math.Max(0, (int)((p.Y - o.Y + scroll) / Bunka)));
         }
         int PolozkaNa(Point p)
         {
-            if (!Obsah.Contains(p)) return -1;
+            if (!Geo.Stranky && !Obsah.Contains(p)) return -1;
             for (int i = 0; i < polozky.Length; i++) if (Miesto(i).Contains(p)) return i;
             return -1;
         }
@@ -133,7 +152,7 @@ namespace Domceky
         public void Prekresli()
         {
             if (IsDisposed) return;
-            bunky = Rozlozenie.Vypocitaj(polozky.Select(Path.GetFileName), Dom.Policka, Stlpce);
+            bunky = Rozlozenie.Vypocitaj(polozky.Select(Path.GetFileName), Dom.Policka, VRiadku); strana = Math.Max(0, Math.Min(strana, Stran - 1));
             scroll = Math.Max(0, Math.Min(scroll, MaxScroll));
             Obraz(miesto, Kresli);
         }
@@ -145,30 +164,33 @@ namespace Domceky
             using (var f = new Font("Segoe UI", 12 * s, GraphicsUnit.Pixel))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.LineLimit })
             {
-                GraphicsState st = g.Save(); g.SetClip(o);
+                GraphicsState st = g.Save(); float k = Geo.K; if (!Geo.Stranky) g.SetClip(o);
                 if (polozky.Length == 0) { sf.LineAlignment = StringAlignment.Center; Tvary.Text(g, "Pretiahni sem priečinky", f, sf, o, text, s, obrys); sf.LineAlignment = StringAlignment.Near; }
                 if (ciel && ciel2.X >= 0)
                 {
-                    float sirka = o.Width / Stlpce; var cr = new RectangleF(o.X + ciel2.X * sirka, o.Y + ciel2.Y * Bunka - scroll, sirka, Bunka);
+                    RectangleF cr = Policko(ciel2);
                     using (var cp = new Pen(Farby.Mix(Dom.Farba, Color.Black, .25f), 2 * s) { DashStyle = DashStyle.Dash })
                     using (GraphicsPath p = Tvary.Zaoblene(RectangleF.Inflate(cr, -3 * s, -2 * s), 6 * s)) g.DrawPath(cp, p);
                 }
                 for (int i = 0; i < polozky.Length; i++)
                 {
                     RectangleF r = Miesto(i);
-                    if (r.Bottom < o.Y || r.Y > o.Bottom) continue;
+                    if (Geo.Stranky ? r.X < -9000 : r.Bottom < o.Y || r.Y > o.Bottom) continue;
                     bool vyb = vybrane.Contains(polozky[i]);
                     if (i == hover || vyb) using (var hb = new SolidBrush(Color.FromArgb(vyb ? 130 : 70, Dom.Farba))) using (GraphicsPath hp = Tvary.Zaoblene(RectangleF.Inflate(r, -2 * s, -1 * s), 6 * s)) g.FillPath(hb, hp);
-                    float ik = 48 * s; var ir = new RectangleF(r.X + (r.Width - ik) / 2, r.Y + 3 * s, ik, ik);
+                    float ik = 48 * s * k; var ir = new RectangleF(r.X + (r.Width - ik) / 2, r.Y + 3 * s, ik, ik);
                     string druh; if (druhy.TryGetValue(polozky[i], out druh)) Farbenie.KresliPriecinok(g, ir, Dom.Farba, druh);
                     else { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(Ikona(polozky[i], (int)ik), ir); }
                     string n = Path.GetFileName(polozky[i]); if (n.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) n = n.Substring(0, n.Length - 4);
-                    Tvary.Text(g, n, f, sf, new RectangleF(r.X + 3 * s, r.Y + 53 * s, r.Width - 6 * s, 34 * s), text, s, obrys);
+                    Tvary.Text(g, n, f, sf, new RectangleF(r.X + 3 * s, r.Y + ik + 5 * s, r.Width - 6 * s, k < 1 ? r.Height - ik - 5 * s : 34 * s), text, s, obrys);
                 }
                 if (akcia == Akcia.Vyber)
                     using (var rb = new SolidBrush(Color.FromArgb(50, Dom.Farba))) using (var rp = new Pen(Farby.Mix(Dom.Farba, Color.Black, .25f), s))
                     { g.FillRectangle(rb, ramik); g.DrawRectangle(rp, ramik.X, ramik.Y, ramik.Width, ramik.Height); }
                 g.Restore(st);
+                if (Stran > 1)
+                    for (int i = 0; i < Stran; i++) using (var b = new SolidBrush(Color.FromArgb(i == strana ? 255 : 110, Store.Priehladnost == 2 ? Color.White : Farby.TextNa(Dom.Farba))))
+                        { PointF q = Bodka(i); float v = (i == strana ? 3.2f : 2.6f) * s; g.FillEllipse(b, q.X - v, q.Y - v, 2 * v, 2 * v); }
                 if (MaxScroll > 0)
                 {
                     float total = MaxScroll + o.Height, h = Math.Max(18 * s, o.Height * o.Height / total), y = o.Y + (o.Height - h) * scroll / MaxScroll;
@@ -191,8 +213,9 @@ namespace Domceky
         {
             start = Cursor.Position; startMiesto = miesto;
             if (e.Button != MouseButtons.Left) return;
+            int bodka = BodkaNa(e.Location); if (bodka >= 0) { strana = bodka; akcia = Akcia.Nic; Prekresli(); return; }
             smer = Okraj(e.Location); hover = smer.IsEmpty ? PolozkaNa(e.Location) : -1;
-            akcia = !smer.IsEmpty ? Akcia.Velkost : hover >= 0 ? Akcia.Polozka : e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Akcia.Posun : Akcia.Vyber;
+            akcia = !smer.IsEmpty ? Akcia.Velkost : hover >= 0 ? Akcia.Polozka : e.Y < Geo.Hlava ? Akcia.Posun : Akcia.Vyber;
             bool ctrl = Native.Ctrl;
             if (akcia == Akcia.Vyber) { if (!ctrl) vybrane.Clear(); ramik = RectangleF.Empty; }
             if (akcia == Akcia.Polozka)
@@ -222,7 +245,7 @@ namespace Domceky
                 akcia = Akcia.Nic; uchopena = Path.GetFileName(polozky[hover]); VytiahniVon(vybrane.ToArray()); return;
             }
             Point okraj = Okraj(e.Location); int h = okraj.IsEmpty ? PolozkaNa(e.Location) : -1;
-            Cursor = !okraj.IsEmpty ? Kurzor(okraj) : h < 0 && e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s) ? Cursors.SizeAll : Cursors.Default;
+            Cursor = !okraj.IsEmpty ? Kurzor(okraj) : h < 0 && e.Y < Geo.Hlava ? Cursors.SizeAll : Cursors.Default;
             if (h != hover || !nadDomom) { hover = h; nadDomom = true; Prekresli(); }
         }
 
@@ -248,12 +271,17 @@ namespace Domceky
             if (e.Button == MouseButtons.Right) Ponuka(PolozkaNa(e.Location));
         }
         protected override void OnMouseLeave(EventArgs e) { if (akcia == Akcia.Nic) { hover = -1; nadDomom = false; Prekresli(); } }
-        protected override void OnMouseWheel(MouseEventArgs e) { scroll -= (int)(e.Delta / 120f * Bunka / 2); Prekresli(); }
+        protected override void OnMouseWheel(MouseEventArgs e) {
+            if (Geo.Stranky) { koliesko += e.Delta; if (Math.Abs(koliesko) < 120) return; strana -= Math.Sign(koliesko); koliesko = 0; }
+            else scroll -= (int)(e.Delta / 120f * Bunka / 2);
+            Prekresli();
+        }
+        int koliesko;
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
             int i = PolozkaNa(e.Location); akcia = Akcia.Nic;
-            if (i >= 0) Otvor(polozky[i]); else if (e.Y < Tvary.Hlava(Dom.Tvar, miesto.Size, s)) app.Uprav(this);
+            if (i >= 0) Otvor(polozky[i]); else if (e.Y < Geo.Hlava) app.Uprav(this);
         }
         void Otvor(string p) { app.Skus(delegate { Process.Start(new ProcessStartInfo(p) { UseShellExecute = true }); }); }
 
@@ -307,6 +335,7 @@ namespace Domceky
             Point p = new Point(e.X - miesto.X, e.Y - miesto.Y); RectangleF o = Obsah; int stary = scroll;
             if (p.Y > o.Bottom - 14 * s) scroll += (int)(5 * s); else if (p.Y < o.Y + 10 * s) scroll -= (int)(5 * s);
             scroll = Math.Max(0, Math.Min(scroll, MaxScroll));
+            int bodka = BodkaNa(p); if (bodka >= 0 && bodka != strana) { strana = bodka; ciel2 = new Point(-1, -1); } // tahanim nad bodku sa prejde na inu stranu
             Point b = PolickoNa(p); if (b != ciel2 || scroll != stary) { ciel2 = b; Prekresli(); }
         }
         static void Povol(DragEventArgs e) { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffect & DragDropEffects.Move) != 0 ? DragDropEffects.Move : DragDropEffects.None; }
@@ -324,7 +353,7 @@ namespace Domceky
         void Usporiadaj(string[] mena, string drzana, Point kam)
         {
             mena = mena.Where(bunky.ContainsKey).ToArray();
-            if (mena.Length > 0 && bunky.ContainsKey(drzana)) { Dom.Policka = Rozlozenie.Presun(bunky, mena, drzana, kam, Stlpce); Store.Save(); }
+            if (mena.Length > 0 && bunky.ContainsKey(drzana)) { Dom.Policka = Rozlozenie.Presun(bunky, mena, drzana, kam, VRiadku); Store.Save(); }
             Prekresli();
         }
 
@@ -336,7 +365,8 @@ namespace Domceky
             string[] nove = polozky.Select(Path.GetFileName).Where(n => !pred.ContainsKey(n)).ToArray();
             if (nove.Length == 0) return;
             var plne = new HashSet<Point>(pred.Values);
-            foreach (string n in nove) { Point p = Rozlozenie.Volne(plne, kam, Stlpce); plne.Add(p); pred[n] = p; }
+            foreach (string n in nove) { Point p = Rozlozenie.Volne(plne, kam, VRiadku); plne.Add(p); pred[n] = p; }
+            if (Geo.Stranky) strana = pred[nove[nove.Length - 1]].Y / Geo.Riadky.Count; // ukaz stranu, kam prave pribudli
             Dom.Policka = pred; Store.Save(); Prekresli();
         }
 
