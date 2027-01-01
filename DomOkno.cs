@@ -40,6 +40,7 @@ namespace Domceky
         readonly Timer obnova = new Timer { Interval = 300 };
         FileSystemWatcher watch;
         string[] polozky = new string[0];
+        readonly Dictionary<string, string> druhy = new Dictionary<string, string>();
         Rectangle miesto; float s = 1;
         Akcia akcia; Point start; Rectangle startMiesto;
         readonly HashSet<string> vybrane = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -90,10 +91,10 @@ namespace Domceky
         {
             polozky = Store.Polozky(Dom);
             foreach (Bitmap b in ikony.Values) b.Dispose();
-            ikony.Clear();
+            ikony.Clear(); druhy.Clear();
             foreach (string p in polozky)
                 if (Directory.Exists(p))
-                    try { Farbenie.Zafarbi(p, Dom.Farba); }
+                    try { druhy[p] = ""; Farbenie.Zafarbi(p, Dom.Farba); druhy[p] = Farbenie.Druh(p); }
                     catch (UnauthorizedAccessException) { }
                     catch (IOException) { }
             vybrane.IntersectWith(polozky);
@@ -141,7 +142,7 @@ namespace Domceky
                     bool vyb = vybrane.Contains(polozky[i]);
                     if (i == hover || vyb) using (var hb = new SolidBrush(Color.FromArgb(vyb ? 130 : 70, Dom.Farba))) using (GraphicsPath hp = Tvary.Zaoblene(RectangleF.Inflate(r, -2 * s, -1 * s), 6 * s)) g.FillPath(hb, hp);
                     float ik = 48 * s; var ir = new RectangleF(r.X + (r.Width - ik) / 2, r.Y + 3 * s, ik, ik);
-                    if (Directory.Exists(polozky[i])) Farbenie.KresliPriecinok(g, ir, Dom.Farba);
+                    string druh; if (druhy.TryGetValue(polozky[i], out druh)) Farbenie.KresliPriecinok(g, ir, Dom.Farba, druh);
                     else { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(Ikona(polozky[i], (int)ik), ir); }
                     string n = Path.GetFileName(polozky[i]); if (n.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) n = n.Substring(0, n.Length - 4);
                     g.DrawString(n, f, b, new RectangleF(r.X + 3 * s, r.Y + 53 * s, r.Width - 6 * s, 34 * s), sf);
@@ -245,6 +246,19 @@ namespace Domceky
                 if (!vybrane.Contains(p)) { vybrane.Clear(); vybrane.Add(p); Prekresli(); }
                 string[] v = vybrane.ToArray();
                 if (v.Length == 1) m.Items.Add("Otvoriť", null, delegate { Otvor(p); });
+                string[] foldre = v.Where(druhy.ContainsKey).ToArray();
+                if (foldre.Length > 0)
+                {
+                    int px = (int)(20 * s); m.ImageScalingSize = new Size(px, px);
+                    var oznac = new ToolStripMenuItem("Označiť ako"); oznac.DropDown.ImageScalingSize = m.ImageScalingSize;
+                    for (int j = 0; j < Farbenie.Druhy.Length; j++)
+                    {
+                        string druh = Farbenie.Druhy[j]; var obr = new Bitmap(px, px, PixelFormat.Format32bppPArgb);
+                        using (Graphics g = Graphics.FromImage(obr)) Farbenie.KresliPriecinok(g, new RectangleF(0, 0, px, px), Dom.Farba, druh);
+                        oznac.DropDownItems.Add(Farbenie.NazvyDruhov[j], obr, delegate { foreach (string q in foldre) app.Skus(delegate { Farbenie.Zafarbi(q, Dom.Farba, druh); }); Nacitaj(); });
+                    }
+                    m.Items.Add(oznac);
+                }
                 if (v.Length == 1) m.Items.Add("Ukázať v Prieskumníkovi", null, delegate { Process.Start("explorer.exe", "/select,\"" + p + "\""); });
                 m.Items.Add(v.Length == 1 ? "Vrátiť tam, kde bol" : "Vrátiť označené (" + v.Length + ") tam, kde boli", null, delegate { foreach (string q in v) { string n = Path.GetFileName(q); app.Skus(delegate { Store.Vrat(Dom, n); }); } Nacitaj(); });
             }

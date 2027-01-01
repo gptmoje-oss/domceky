@@ -19,6 +19,10 @@ namespace Domceky {
     T("ikona existuje", File.Exists(Environment.ExpandEnvironmentVariables(Native.IniGet(v + N + "desktop.ini", ".ShellClassInfo", "IconResource")).Split(',')[0]));
     Store.Vloz(hud, v); string h = Path.Combine(hud.Cesta, "Čučoriedky");
     T("iny domcek = ina farba, povod ostal", Farbenie.FarbaPriecinka(h) == "#FF0000" && hud.Povod["Čučoriedky"] == p1);
+    Farbenie.Zafarbi(h, hud.Farba, "prioritny"); T("oznaceny prioritny", Farbenie.Druh(h) == "prioritny" && Native.IniGet(h + N + "desktop.ini", ".ShellClassInfo", "IconResource").EndsWith("prioritny_FF0000.ico,0"));
+    Store.Vloz(foto, h); T("druh prezije presun do ineho domceka", Farbenie.Druh(v) == "prioritny" && Farbenie.FarbaPriecinka(v) == "#FFD700");
+    Farbenie.Zafarbi(v, foto.Farba, ""); T("druh zruseny", Farbenie.Druh(v) == "" && Farbenie.FarbaPriecinka(v) == "#FFD700");
+    Farbenie.Zafarbi(v, foto.Farba, "finalny"); Store.Vloz(hud, v);
     Store.Vrat(hud, "Čučoriedky");
     T("vrateny bez stopy", File.Exists(p1 + N + "x.txt") && !File.Exists(p1 + N + "desktop.ini") && (File.GetAttributes(p1) & FileAttributes.ReadOnly) == 0);
     string p2 = Path.Combine(D, "Vlastna"); Directory.CreateDirectory(p2); string ini = "[.ShellClassInfo]\r\nIconResource=C:\\moja.ico,3\r\nInfoTip=Ahoj\r\n"; File.WriteAllText(p2 + N + "desktop.ini", ini, Encoding.Unicode);

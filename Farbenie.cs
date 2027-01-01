@@ -13,15 +13,24 @@ namespace Domceky
     static class Farbenie
     {
         const string Shell = ".ShellClassInfo", Nase = "Domcek";
+        public static readonly string[] Druhy = { "", "prioritny", "pracovny", "finalny" }, NazvyDruhov = { "Bežný", "Prioritný", "Pracovný", "Finálny" };
         static string IkonyDir { get { return Path.Combine(Store.Root, ".ikony"); } }
 
         public static string FarbaPriecinka(string dir) { return Native.IniGet(Path.Combine(dir, "desktop.ini"), Nase, "Farba"); }
 
-        public static void Zafarbi(string dir, Color c)
+        /// <summary>Druh je ulozeny pri priecinku, takze prezije premenovanie aj presun do ineho domceka.</summary>
+        public static string Druh(string dir)
         {
-            string ini = Path.Combine(dir, "desktop.ini"), hex = Store.Hex(c);
-            string ico = Ikona(c);
-            if (FarbaPriecinka(dir) == hex) return;
+            string d = Native.IniGet(Path.Combine(dir, "desktop.ini"), Nase, "Druh"); return Array.IndexOf(Druhy, d) < 0 ? "" : d;
+        }
+
+        /// <summary>druh = null necha doterajsi.</summary>
+        public static void Zafarbi(string dir, Color c, string druh = null)
+        {
+            string ini = Path.Combine(dir, "desktop.ini"), hex = Store.Hex(c), stary = Druh(dir);
+            if (druh == null) druh = stary;
+            string ico = Ikona(c, druh);
+            if (FarbaPriecinka(dir) == hex && stary == druh) return;
             bool existed = File.Exists(ini);
             if (existed) File.SetAttributes(ini, FileAttributes.Normal);
             else File.WriteAllText(ini, "[" + Shell + "]\r\n", Encoding.Unicode);
@@ -31,7 +40,7 @@ namespace Domceky
                 Set(ini, Nase, "Vytvorene", existed ? "0" : "1");
                 Set(ini, Nase, "IbaNaCitanie", (File.GetAttributes(dir) & FileAttributes.ReadOnly) != 0 ? "1" : "0");
             }
-            Set(ini, Nase, "Farba", hex);
+            Set(ini, Nase, "Farba", hex); Set(ini, Nase, "Druh", druh == "" ? null : druh);
             Set(ini, Shell, "IconFile", null); Set(ini, Shell, "IconIndex", null);
             Set(ini, Shell, "IconResource", @"%USERPROFILE%\Domceky\.ikony\" + Path.GetFileName(ico) + ",0");
             Flush(ini);
@@ -60,16 +69,15 @@ namespace Domceky
         }
         static void Flush(string ini) { Native.WritePrivateProfileString(null, null, null, ini); }
 
-        // "bezny" je styl ikony; prioritne, pracovne a finalne priecinky dostanu neskor vlastny.
-        static string Ikona(Color c)
+        static string Ikona(Color c, string druh)
         {
-            string file = Path.Combine(IkonyDir, "bezny_" + Store.Hex(c).Substring(1) + ".ico");
+            string file = Path.Combine(IkonyDir, (druh == "" ? "bezny" : druh) + "_" + Store.Hex(c).Substring(1) + ".ico");
             if (File.Exists(file)) return file;
             Directory.CreateDirectory(IkonyDir); File.SetAttributes(IkonyDir, FileAttributes.Directory | FileAttributes.Hidden);
             int[] sizes = { 16, 24, 32, 48, 64, 256 }; var png = new List<byte[]>();
             foreach (int s in sizes)
                 using (var b = new Bitmap(s, s, PixelFormat.Format32bppArgb)) using (Graphics g = Graphics.FromImage(b)) using (var ms = new MemoryStream())
-                { KresliPriecinok(g, new RectangleF(0, 0, s, s), c); b.Save(ms, ImageFormat.Png); png.Add(ms.ToArray()); }
+                { KresliPriecinok(g, new RectangleF(0, 0, s, s), c, druh); b.Save(ms, ImageFormat.Png); png.Add(ms.ToArray()); }
             using (var w = new BinaryWriter(File.Create(file)))
             {
                 w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
@@ -81,18 +89,36 @@ namespace Domceky
             return file;
         }
 
-        public static void KresliPriecinok(Graphics g, RectangleF r, Color c)
+        /// <summary>Druhy priecinkov: "" bezny, "prioritny", "pracovny", "finalny". Vsetky drzia odtien domceka, lisia sa obrysom a znackou.</summary>
+        public static void KresliPriecinok(Graphics g, RectangleF r, Color c, string druh = "")
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float u = r.Width / 48f; GraphicsState st = g.Save(); g.TranslateTransform(r.X, r.Y); g.ScaleTransform(u, u);
+            Color plocha = druh == "pracovny" ? Farby.Mix(c, Color.White, .48f) : druh == "finalny" ? Farby.Mix(c, Color.Black, .30f) : c;
+            Color obrys = Farby.Mix(c, Color.Black, druh == "" ? .35f : .62f); float hrubka = druh == "" ? 1f : 3f;
             using (var back = new GraphicsPath()) using (var front = Tvary.Zaoblene(new RectangleF(3, 15, 42, 26), 3.5f))
             {
                 back.AddArc(3, 7, 6, 6, 180, 90); back.AddLine(18, 7, 22, 11); back.AddArc(39, 11, 6, 6, 270, 90); back.AddLine(45, 34, 3, 34); back.CloseFigure();
-                using (var b = new SolidBrush(Farby.Mix(c, Color.Black, .28f))) g.FillPath(b, back);
-                using (var b = new LinearGradientBrush(new RectangleF(0, 14, 48, 28), Farby.Mix(c, Color.White, .22f), c, 90f)) g.FillPath(b, front);
-                using (var p = new Pen(Farby.Mix(c, Color.Black, .35f), 1f)) g.DrawPath(p, front);
+                using (var b = new SolidBrush(Farby.Mix(plocha, Color.Black, .28f))) g.FillPath(b, back);
+                if (druh != "") using (var p = new Pen(obrys, hrubka) { LineJoin = LineJoin.Round }) g.DrawPath(p, back);
+                using (var b = new LinearGradientBrush(new RectangleF(0, 14, 48, 28), Farby.Mix(plocha, Color.White, .22f), plocha, 90f)) g.FillPath(b, front);
+                using (var p = new Pen(obrys, hrubka)) g.DrawPath(p, front);
             }
+            if (druh != "") Znacka(g, druh, obrys);
             g.Restore(st);
+        }
+
+        static void Znacka(Graphics g, string druh, Color obrys)
+        {
+            var k = new RectangleF(27, 25, 20, 20);
+            using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, k);
+            using (var p = new Pen(obrys, 2.4f)) g.DrawEllipse(p, k);
+            using (var b = new SolidBrush(obrys)) using (var p = new Pen(obrys, 3f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                if (druh == "prioritny") { g.DrawLine(p, 37, 30, 37, 35.5f); g.FillEllipse(b, 35.3f, 38, 3.4f, 3.4f); }
+                else if (druh == "finalny") g.DrawLines(p, new[] { new PointF(32.5f, 35.5f), new PointF(35.8f, 38.8f), new PointF(41.5f, 31.8f) });
+                else foreach (float x in new[] { 31f, 35.3f, 39.6f }) g.FillEllipse(b, x, 33.3f, 3.4f, 3.4f);
+            }
         }
     }
 
